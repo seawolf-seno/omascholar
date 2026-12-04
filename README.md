@@ -1,3 +1,29 @@
+# Omascholar
+
+Omawrite for school: write papers in Markdown and cite sources in MLA style. A thin fork of
+[Omawrite](https://github.com/omacom/omawrite) for [PacOS](https://github.com/seawolf-seno),
+kept close to upstream; everything below the Omascholar section is Omawrite's own README.
+
+## Cite a source
+
+`Ctrl+Shift+K`, or the quotation-mark button in the footer, opens Cite. Pick a book, a
+website or a journal article and fill in what the source shows; the dialog shows the
+in-text citation and the Works Cited entry as you type, in MLA 9 style. Insert puts the
+in-text citation, such as `(Okafor 45)`, at the caret, and adds the entry to a
+`## Works Cited` section at the end of the paper, in alphabetical order, starting the
+section if there isn't one. Your sources are kept in
+`~/.local/share/omascholar/sources.json`, on your own laptop, so the next paper can cite
+them in one click.
+
+Coming: printing in MLA paper format, filling a source in from an ISBN or DOI, and a
+teacher's live view (see `docs/teacher-live-view.md`; not built, and waiting on school
+approval).
+
+Build and test as below; the app is `build/omascholar`, and `pkgbuild/PKGBUILD` packages it
+(`cd pkgbuild && makepkg`).
+
+---
+
 # Omawrite
 
 A dead-simple Markdown writing app built with Qt Quick and C++ that automatically follows system dark/light mode.
