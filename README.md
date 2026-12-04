@@ -25,8 +25,15 @@ page, paragraphs indented half an inch, block quotations set in, and Works Cited
 page with hanging indents. The paper's first `# ` heading is its title. Omascholar
 remembers your name, teacher and course; to save a PDF for Canvas, choose Print to file.
 
-Coming: filling a source in from an ISBN or DOI, and a teacher's live view (see `docs/teacher-live-view.md`; not built, and waiting on school
-approval).
+## Share with teacher
+
+The eye button in the footer shares the paper with your teacher while you write: join
+with the class server and the class code your teacher gives you. While it's on, the footer
+says so; stop whenever you like. The teacher watches in a browser through
+`live/omascholar-live`, with a replay of how the paper was written. See
+`docs/teacher-live-view.md`.
+
+Coming: filling a source in from an ISBN or DOI.
 
 Build and test as below; the app is `build/omascholar`, and `pkgbuild/PKGBUILD` packages it
 (`cd pkgbuild && makepkg`).

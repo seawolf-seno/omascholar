@@ -79,6 +79,13 @@ Item {
                 context.lineTo(13, 13.5);
                 context.moveTo(5, 9.5);
                 context.lineTo(11, 9.5);
+            } else if (control.iconName === "share") {
+                // Omascholar: an eye, for Share with teacher.
+                context.moveTo(1.5, 8);
+                context.quadraticCurveTo(8, 0.5, 14.5, 8);
+                context.quadraticCurveTo(8, 15.5, 1.5, 8);
+                context.moveTo(10.2, 8);
+                context.arc(8, 8, 2.2, 0, 2 * Math.PI);
             } else if (control.iconName === "print") {
                 // Omascholar: a printer, for Print in MLA format.
                 context.moveTo(4.5, 6);

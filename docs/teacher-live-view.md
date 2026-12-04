@@ -1,36 +1,55 @@
-# Teacher live view (plan, not built)
+# Teacher live view
 
-Teachers asked to see students' writing as it happens, the way they can watch a shared
-Google Doc. This is the plan; nothing here is built yet.
+A teacher watches papers as students write them, and replays how a paper was written.
+seno reported leadership approval on 2026-12-03. Before real students use it, families
+are told what teachers can see, when, and how long it is kept. Until then: fictional
+papers only.
 
-## Approval comes first
+## How it works
 
-Watching a student write is a privacy decision. Before any code sends writing off a
-student's laptop:
+- **The student** turns it on in Omascholar: the eye button in the footer, Share with
+  teacher, then the class server, the class code and their name. From then on, a moment
+  after they type (once typing pauses for a second, and at least every three seconds),
+  the paper goes to the class server. While it is on, the footer says "Your teacher sees
+  this paper live (English 10)" and the eye is lit. They can stop at any time. A paper
+  written while the server can't be reached goes when it can.
+- **The server**, `live/omascholar-live`, is one Python file with no dependencies. It
+  keeps each class's code and the teacher's secret link, and each paper's history as one
+  line per change (what changed, not the whole paper) under
+  `~/.local/share/omascholar-live/`. It logs counts, never names or text.
+- **The teacher** opens the class's teacher link in a browser. They see every shared
+  paper, a dot beside students writing now, the newest writing highlighted and fading
+  over a minute, a replay (slider and Play) of the paper change by change, and a note
+  each time a lot of text (100 characters or more) arrived at once: pasted or dropped
+  in, which typing between two updates can't do. The first share of a paper that was
+  already started isn't counted.
 
-1. School leadership approves it, in the same review as the consent and AI-use policy.
-2. Families are told what teachers can see, when, and how long it is kept.
-3. Until then it runs only on fictional papers, in the pacos VM.
+## Running the demo
 
-## How it would work
+On one laptop, with the student window and the teacher's browser side by side:
 
-Omawrite already saves a paper to its file a moment after the student stops typing. So the
-editor barely changes:
+```sh
+live/omascholar-live new-class "English 10"    # prints the class code and teacher link
+live/omascholar-live serve                      # leave running
+```
 
-- **A small companion service** (`omascholar-share`) watches the files of assignments the
-  student has opened for sharing, takes a snapshot on every save, and sends the change
-  (not the whole paper) to the school's own server. Nothing goes to an outside company.
-- **The server** keeps each paper's history and shows the teacher a live view and a
-  replay: what was typed, when, and what was pasted in. Candidates to build on: the
-  `pim-server` (Prosody), which already knows classes and runs at school, or a
-  OmaLocker-style folder sync. Decide before building.
-- **In Omascholar** the only change is a notice in the footer: "Shared with Ms. Rivera"
-  (fictional), visible whenever sharing is on. A student can always see whether their
-  teacher can see the paper.
+Open the teacher link in a browser. In Omascholar, press the eye, enter `localhost:8765`,
+the class code, and a made-up name, and write.
 
-## Questions for leadership
+Across two laptops, run the server on the teacher's laptop and give students its address
+(`hostname -I`) and port 8765. Pacifica Student Wi-Fi keeps laptops from reaching each
+other, so this needs another network (or the server on a school machine students can
+reach) until it moves to a school server.
 
-- Only during class, or also at home?
-- Which assignments: every paper, or only ones the teacher marks?
-- How long is the history kept, and who else can see it (parents, advisors)?
-- Does a student choose to share, or is it set by the assignment?
+## Before real students
+
+- Families are told, as above.
+- The server moves to a school machine with HTTPS. As it is, it speaks plain HTTP:
+  fine for a demo on one laptop or a trusted network, not for real papers.
+- Decide with leadership, and write down here: only during class or at home too; every
+  paper or only assignments the teacher marks; how long histories are kept (now: until
+  deleted); who else may see them; whether students choose to share or the assignment
+  does (now: the student turns it on).
+- The class code is all a student needs to join, and anyone with it can add a paper
+  under any name. Tie joining to the student's school account when it moves to a school
+  server.

@@ -466,6 +466,36 @@ ApplicationWindow {
         onClosed: editor.forceActiveFocus()
     }
 
+    // Omascholar: Share with teacher. Every change goes to LiveShare, which
+    // sends it on only while sharing is on.
+    ShareDialog {
+        id: shareDialog
+        darkMode: win.darkMode
+        pageColor: win.pageColor
+        textScale: win.textScale
+        textColor: win.textColor
+        mutedColor: win.mutedColor
+        activeButtonColor: backend.themeAccent
+        activeButtonLabelColor: backend.themeAccentForeground
+        containerWidth: win.width
+        containerHeight: win.height
+        onStartRequested: function(server, code, name) {
+            win.updateLiveShare();
+            liveShare.start(server, code, name);
+        }
+        onStopRequested: liveShare.stop()
+        onClosed: editor.forceActiveFocus()
+    }
+
+    function updateLiveShare() {
+        liveShare.update(editor.rawText(), backend.fileName, backend.fileUrl.toString());
+    }
+
+    Connections {
+        target: editor
+        function onTextChanged() { win.updateLiveShare(); }
+    }
+
     MlaPrintDialog {
         id: mlaPrintDialog
         darkMode: win.darkMode
@@ -1229,6 +1259,19 @@ ApplicationWindow {
                 onClicked: citeDialog.open()
             }
 
+            // Omascholar: Share with teacher.
+            FooterIconButton {
+                objectName: "shareButton"
+                iconName: "share"
+                size: win.scaledSize(16)
+                iconColor: liveShare.sharing ? backend.themeAccent : win.mutedColor
+                opacity: liveShare.sharing ? 1 : 0.55
+                tooltip: qsTr("Share with teacher")
+                tooltipColor: win.panelColor
+                tooltipTextColor: win.textColor
+                onClicked: shareDialog.open()
+            }
+
             // Omascholar: print in MLA format.
             FooterIconButton {
                 objectName: "mlaPrintButton"
@@ -1240,6 +1283,24 @@ ApplicationWindow {
                 tooltipColor: win.panelColor
                 tooltipTextColor: win.textColor
                 onClicked: win.openMlaPrint()
+            }
+
+            // Omascholar: always in sight while the teacher can see the paper.
+            Label {
+                objectName: "shareNotice"
+                visible: liveShare.sharing
+                text: liveShare.state === "offline"
+                    ? qsTr("Sharing with %1: not reaching the class server, still trying").arg(liveShare.course)
+                    : qsTr("Your teacher sees this paper live (%1)").arg(liveShare.course)
+                color: liveShare.state === "offline" ? "#d9534f" : backend.themeAccent
+                font.family: "IBM Plex Mono"
+                font.pixelSize: win.scaledSize(11)
+                anchors.verticalCenter: parent.verticalCenter
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: shareDialog.open()
+                }
             }
 
             Label {

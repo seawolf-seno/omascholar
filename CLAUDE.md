@@ -19,9 +19,10 @@ Fizzy: PacOS board, card #54. Fork of `omacom/omawrite` (remote `upstream`); sib
 - Student sources are kept in `~/.local/share/omascholar/sources.json`, on the student's laptop
   only. The app name is `omascholar`, so settings and drafts never mix with Omawrite's.
 - Fictional names only in tests, fixtures, screenshots and docs.
-- **Teacher live view:** no code that sends a student's writing anywhere until leadership has
-  approved it and families have been told (see `docs/teacher-live-view.md`). Students always
-  see when it is on.
+- **Teacher live view** (`src/liveshare.*`, `src/ShareDialog.qml`, `live/`): writing leaves
+  the laptop only while the student has Share with teacher on, and the footer always says
+  so. Fictional papers only until families have been told (`docs/teacher-live-view.md`).
+  The server stays standard-library Python and logs counts, never names or text.
 - Build: `cmake` comes from mise (`mise use -g cmake`); `bin/test` builds and runs everything.
 
 ## Status
@@ -37,4 +38,10 @@ Fizzy: PacOS board, card #54. Fork of `omacom/omawrite` (remote `upstream`); sib
   on a new page with hanging indents. Layout in `src/mlapaper.*`, tested in
   `tests/mlapaper_tests.cpp` (a 300 dpi PDF); a three-page fictional paper checked by eye.
   Printing to a real printer not tried yet.
-- Not built yet: filling a source in from an ISBN or DOI, the teacher live view.
+- 2026-12-03: seno reported leadership approval for the teacher live view; built the same
+  day. Share with teacher (footer eye) sends the paper a moment after typing to
+  `live/omascholar-live`; the teacher's browser page shows papers live, highlights new
+  writing, replays change by change, and notes when 100+ characters arrive at once. Tested
+  end to end (real server, sending while it's down and after) and run as a fictional demo
+  on seno's laptop; not yet across two laptops, not with HTTPS, families not yet told.
+- Not built yet: filling a source in from an ISBN or DOI; the live view on a school server.

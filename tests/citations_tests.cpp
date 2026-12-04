@@ -10,6 +10,7 @@
 
 #include "backend.h"
 #include "citations.h"
+#include "liveshare.h"
 #include "mlapaper.h"
 
 namespace {
@@ -190,6 +191,8 @@ private slots:
                     && (message.contains(QStringLiteral("CiteDialog"))
                         || message.contains(QStringLiteral("ReferenceError"))
                         || message.contains(QStringLiteral("MlaPrintDialog"))
+                        || message.contains(QStringLiteral("ShareDialog"))
+                        || message.contains(QStringLiteral("liveShare"))
                         || message.contains(QStringLiteral("citation"), Qt::CaseInsensitive)))
                     warnings << message;
             });
@@ -198,7 +201,9 @@ private slots:
         Backend backend;
         Citations citations(nullptr, dir.filePath("sources.json"));
         MlaPaper mla;
+        LiveShare liveShare;
         QQmlEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("liveShare"), &liveShare);
         engine.rootContext()->setContextProperty(QStringLiteral("mla"), &mla);
         engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
         engine.rootContext()->setContextProperty(QStringLiteral("citations"), &citations);
@@ -209,6 +214,11 @@ private slots:
         QVERIFY(window);
         window->show();
         QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        // Nothing says the paper is shared until it is.
+        QObject *notice = window->findChild<QObject *>(QStringLiteral("shareNotice"));
+        QVERIFY(notice);
+        QVERIFY(!notice->property("visible").toBool());
 
         QObject *editor = window->findChild<QObject *>(QStringLiteral("sourceEditor"));
         QObject *dialog = window->findChild<QObject *>(QStringLiteral("citeDialog"));

@@ -1,0 +1,287 @@
+#!/usr/bin/env python3
+"""Omascholar live: a teacher watches papers as students write them.
+
+Students turn on "Share with teacher" in Omascholar with a class code; each
+change to their paper comes here a moment after they type it. The teacher
+opens the class's teacher link in a browser: every shared paper, live, with
+what was just written highlighted, a replay of how it was written, and a note
+whenever a lot of text arrived at once (pasted or dropped in).
+
+    omascholar-live new-class "English 10"   # prints the class code and teacher link
+    omascholar-live serve                     # serves every class
+
+Python standard library only. History stays in --data (one JSON line per
+change); nothing leaves this computer. Logs carry counts, never names or text.
+"""
+
+import argparse
+import difflib
+import json
+import queue
+import secrets
+import sys
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import unquote
+
+# Characters arriving in one update that typing can't explain: updates come
+# at most a few seconds apart.
+LARGE_INSERT = 100
+MAX_PAPER = 1_000_000
+CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+HERE = Path(__file__).resolve().parent
+# Beside the script in the repo; in /usr/share/omascholar once installed.
+TEACHER_PAGE = next((p for p in (HERE / "teacher.html",
+                                 Path("/usr/share/omascholar/teacher.html")) if p.exists()),
+                    HERE / "teacher.html")
+
+
+def new_code():
+    return "".join(secrets.choice(CODE_LETTERS) for _ in range(6))
+
+
+def apply_ops(text, ops):
+    """The text after one change: each op is [start, end, inserted], against the old text."""
+    for start, end, _, inserted in sorted(ops, key=lambda op: op[0], reverse=True):
+        text = text[:start] + inserted + text[end:]
+    return text
+
+
+def diff_ops(old, new):
+    """The change from old to new as [old start, old end, new start, inserted] ops."""
+    matcher = difflib.SequenceMatcher(None, old, new, autojunk=False)
+    return [[i1, i2, j1, new[j1:j2]]
+            for tag, i1, i2, j1, j2 in matcher.get_opcodes() if tag != "equal"]
+
+
+class Paper:
+    def __init__(self, paper_id, student, title):
+        self.id = paper_id
+        self.student = student
+        self.title = title
+        self.text = ""
+        self.updated = 0.0
+        self.events = []
+
+    def summary(self, with_text=True):
+        out = {"id": self.id, "student": self.student, "title": self.title,
+               "words": len(self.text.split()), "updated": self.updated,
+               "large": sum(1 for e in self.events if e.get("large"))}
+        if with_text:
+            out["text"] = self.text
+        return out
+
+
+class Room:
+    """One class: its code, its teacher key and the papers shared with it."""
+
+    def __init__(self, data, course, code, key):
+        self.course, self.code, self.key = course, code, key
+        self.dir = data / code
+        self.papers = {}
+        self.lock = threading.Lock()
+        self.listeners = set()
+        self._load()
+
+    def _load(self):
+        if not self.dir.exists():
+            return
+        for path in self.dir.glob("*.jsonl"):
+            for line in path.read_text(encoding="utf-8").splitlines():
+                record = json.loads(line)
+                paper = self.papers.get(record["paper"])
+                if paper is None:
+                    paper = self.papers[record["paper"]] = Paper(
+                        record["paper"], record["student"], record["title"])
+                paper.student, paper.title = record["student"], record["title"]
+                paper.text = apply_ops(paper.text, record["ops"])
+                paper.updated = record["t"]
+                paper.events.append({k: record[k] for k in ("t", "ops", "large")})
+
+    def share(self, paper_id, student, title, text):
+        with self.lock:
+            paper = self.papers.get(paper_id)
+            if paper is None:
+                paper = self.papers[paper_id] = Paper(paper_id, student, title)
+            renamed = (paper.student, paper.title) != (student, title)
+            paper.student, paper.title = student, title
+            if text == paper.text and not renamed:
+                return
+            ops = diff_ops(paper.text, text)
+            # The first share brings the paper as it stands; that isn't a paste.
+            large = bool(paper.events) and any(len(op[3]) >= LARGE_INSERT for op in ops)
+            event = {"t": time.time(), "ops": ops, "large": large}
+            paper.text, paper.updated = text, event["t"]
+            if ops:
+                paper.events.append(event)
+                self.dir.mkdir(parents=True, exist_ok=True)
+                with open(self.dir / f"{paper_id}.jsonl", "a", encoding="utf-8") as log:
+                    log.write(json.dumps({"paper": paper_id, "student": student,
+                                          "title": title, **event}) + "\n")
+            message = {"paper": paper.summary(with_text=False), "ops": ops, "large": large}
+            for listener in list(self.listeners):
+                listener.put(message)
+
+    def state(self):
+        with self.lock:
+            return {"course": self.course, "code": self.code,
+                    "papers": [p.summary() for p in self.papers.values()]}
+
+    def history(self, paper_id):
+        with self.lock:
+            paper = self.papers.get(paper_id)
+            return None if paper is None else {"paper": paper.summary(with_text=False),
+                                               "events": paper.events}
+
+
+class Classes:
+    def __init__(self, data):
+        self.data = Path(data)
+        self.file = self.data / "classes.json"
+        saved = json.loads(self.file.read_text()) if self.file.exists() else []
+        self.rooms = {c["code"]: Room(self.data, c["course"], c["code"], c["key"]) for c in saved}
+
+    def add(self, course):
+        code = new_code()
+        while code in self.rooms:
+            code = new_code()
+        room = Room(self.data, course, code, secrets.token_urlsafe(16))
+        self.rooms[code] = room
+        self.data.mkdir(parents=True, exist_ok=True)
+        self.file.write_text(json.dumps(
+            [{"course": r.course, "code": r.code, "key": r.key} for r in self.rooms.values()],
+            indent=2))
+        self.file.chmod(0o600)
+        return room
+
+    def by_code(self, code):
+        return self.rooms.get(code.strip().upper())
+
+    def by_key(self, key):
+        return next((r for r in self.rooms.values() if secrets.compare_digest(r.key, key)), None)
+
+
+def handler_for(classes):
+    class Handler(BaseHTTPRequestHandler):
+        server_version = "omascholar-live"
+
+        def log_message(self, *args):
+            pass  # Paths carry codes and keys; nothing is logged per request.
+
+        def send_json(self, status, body=None):
+            data = b"" if body is None else json.dumps(body).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def parts(self):
+            return [unquote(p) for p in self.path.split("?")[0].strip("/").split("/")]
+
+        def do_GET(self):
+            parts = self.parts()
+            if len(parts) == 2 and parts[0] == "class":
+                room = classes.by_code(parts[1])
+                return self.send_json(200, {"course": room.course}) if room else self.send_json(404)
+            if len(parts) < 2 or parts[0] != "teacher":
+                return self.send_json(404)
+            room = classes.by_key(parts[1])
+            if room is None:
+                return self.send_json(404)
+            rest = parts[2:]
+            if rest in ([], [""]):
+                page = TEACHER_PAGE.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                return self.wfile.write(page)
+            if rest == ["state"]:
+                return self.send_json(200, room.state())
+            if len(rest) == 2 and rest[0] == "history":
+                history = room.history(rest[1])
+                return self.send_json(200, history) if history else self.send_json(404)
+            if rest == ["events"]:
+                return self.stream(room)
+            return self.send_json(404)
+
+        def stream(self, room):
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            listener = queue.Queue()
+            room.listeners.add(listener)
+            try:
+                while True:
+                    try:
+                        message = listener.get(timeout=15)
+                        self.wfile.write(b"data: " + json.dumps(message).encode() + b"\n\n")
+                    except queue.Empty:
+                        self.wfile.write(b": still here\n\n")
+                    self.wfile.flush()
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            finally:
+                room.listeners.discard(listener)
+
+        def do_POST(self):
+            parts = self.parts()
+            if len(parts) != 2 or parts[0] != "share":
+                return self.send_json(404)
+            room = classes.by_code(parts[1])
+            if room is None:
+                return self.send_json(404)
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_PAPER * 4:
+                return self.send_json(413)
+            try:
+                body = json.loads(self.rfile.read(length))
+                fields = [str(body[k]) for k in ("paper", "student", "title", "text")]
+            except (ValueError, KeyError, TypeError):
+                return self.send_json(400)
+            if len(fields[3]) > MAX_PAPER or not fields[0].isalnum() or not fields[1].strip():
+                return self.send_json(400)
+            room.share(*fields)
+            return self.send_json(204)
+
+    return Handler
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description="Omascholar's teacher live view")
+    parser.add_argument("--data", default=str(Path.home() / ".local/share/omascholar-live"),
+                        help="where classes and paper histories are kept")
+    commands = parser.add_subparsers(dest="command", required=True)
+    add = commands.add_parser("new-class", help="make a class and print its code and teacher link")
+    add.add_argument("course")
+    add.add_argument("--address", default="http://localhost:8765")
+    serve = commands.add_parser("serve", help="serve every class")
+    serve.add_argument("--host", default="0.0.0.0")
+    serve.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args(argv)
+
+    classes = Classes(args.data)
+    if args.command == "new-class":
+        room = classes.add(args.course)
+        print(f"{room.course}\n  Class code for students: {room.code}\n"
+              f"  Teacher link (keep it to yourself): {args.address.rstrip('/')}/teacher/{room.key}/")
+        return 0
+
+    server = ThreadingHTTPServer((args.host, args.port), handler_for(classes))
+    server.daemon_threads = True
+    print(f"Omascholar live on port {args.port}: {len(classes.rooms)} classes, "
+          f"{sum(len(r.papers) for r in classes.rooms.values())} papers", flush=True)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

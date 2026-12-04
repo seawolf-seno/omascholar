@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omascholar live</title>
+<style>
+/* A teacher's desk: the class on the left, one paper open on the right, set
+   like the printed page. New writing glows and fades; replay walks through
+   how the paper was written. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#16181b);--panel:light-dark(#ffffff,#1e2124);--ink:light-dark(#1d1f22,#e8e6e1);--muted:light-dark(#6b6f75,#9a9ea4);--line:light-dark(#e2dfd8,#2e3236);--accent:#0f6e6a;--fresh:light-dark(#c9efe7,#1f4d47);--flag:#b4471f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;padding:18px 24px;border-bottom:1px solid var(--line)}
+h1{font-size:22px;margin:0}
+.code{font:600 15px ui-monospace,monospace;letter-spacing:.08em}
+.muted{color:var(--muted)}
+main{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);min-height:calc(100vh - 64px)}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+#list{border-right:1px solid var(--line);padding:8px}
+.student{display:block;width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-radius:8px;padding:10px 12px;cursor:pointer}
+.student:hover{background:var(--panel)}
+.student[aria-current=true]{background:var(--panel);box-shadow:inset 3px 0 var(--accent)}
+.student b{display:block}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px}
+.flag{color:var(--flag)}
+#paper{padding:24px clamp(16px,4vw,48px)}
+.tools{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.tools button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer;min-height:40px}
+.tools button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+input[type=range]{flex:1;min-width:160px;accent-color:var(--accent)}
+.page{background:var(--panel);border:1px solid var(--line);padding:clamp(20px,4vw,56px);max-width:76ch;font:17px/2 "Liberation Serif","Times New Roman",serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.fresh{background:var(--fresh);border-radius:3px;transition:background 1s}
+#flags{margin-top:16px;max-width:76ch}
+#flags button{font:inherit;color:var(--flag);background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;text-decoration:underline}
+.empty{padding:40px 12px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="course">Omascholar live</h1>
+  <span class="muted">Class code <span class="code" id="code"></span></span>
+  <span class="muted" id="connection">Connecting…</span>
+</header>
+<main>
+  <nav id="list" aria-label="Students"><p class="empty">No papers yet. Students join with the class code under Share with teacher in Omascholar.</p></nav>
+  <section id="paper" aria-live="polite"><p class="empty">Pick a student to watch their paper.</p></section>
+</main>
+<script>
+{
+const papers = new Map();   // id -> summary with text
+const fresh = new Map();    // id -> [{start, end, t}] recently written ranges
+let selected = null, replay = null, playTimer = null;
+const FRESH_MS = 60000, WRITING_MS = 15000;
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clock = t => new Date(t * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'});
+
+// Ops are [old start, old end, new start, inserted], against the old text.
+function applyOps(text, ops) {
+  for (const [a, b, , ins] of [...ops].sort((x, y) => y[0] - x[0])) text = text.slice(0, a) + ins + text.slice(b);
+  return text;
+}
+function mapPos(pos, ops) {
+  let shift = 0;
+  for (const [a, b, j, ins] of [...ops].sort((x, y) => x[0] - y[0])) {
+    if (b <= pos) shift += ins.length - (b - a);
+    else if (a < pos) return j + ins.length;
+    else break;
+  }
+  return pos + shift;
+}
+
+function withHighlights(text, spans, now) {
+  const live = spans.filter(s => now - s.t < FRESH_MS && s.end > s.start).sort((a, b) => a.start - b.start);
+  let html = '', at = 0;
+  for (const s of live) {
+    const start = Math.max(s.start, at), end = Math.min(s.end, text.length);
+    if (end <= start) continue;
+    const fade = (1 - (now - s.t) / FRESH_MS).toFixed(2);
+    html += esc(text.slice(at, start)) + `<mark class="fresh" style="opacity:1;background:color-mix(in srgb, var(--fresh) ${Math.round(fade * 100)}%, transparent)">${esc(text.slice(start, end))}</mark>`;
+    at = end;
+  }
+  return html + esc(text.slice(at));
+}
+
+function renderList() {
+  const list = document.getElementById('list');
+  if (!papers.size) return;
+  const now = Date.now() / 1000;
+  list.innerHTML = [...papers.values()].sort((a, b) => a.student.localeCompare(b.student)).map(p => `
+    <button class="student" data-id="${esc(p.id)}" aria-current="${p.id === selected}">
+      <b>${now - p.updated < WRITING_MS / 1000 ? '<span class="dot" title="Writing now"></span>' : ''}${esc(p.student)}</b>
+      <span class="muted">${esc(p.title || 'Untitled')} · ${p.words} words · ${clock(p.updated)}</span>
+      ${p.large ? `<br><span class="flag">${p.large} time${p.large > 1 ? 's' : ''} a lot of text arrived at once</span>` : ''}
+    </button>`).join('');
+}
+
+function renderPaper() {
+  const pane = document.getElementById('paper');
+  const p = papers.get(selected);
+  if (!p) return;
+  const replaying = replay && replay.id === p.id;
+  let body, step = '';
+  if (replaying) {
+    const k = replay.step, events = replay.events;
+    let text = '';
+    for (let i = 0; i < k; i++) text = applyOps(text, events[i].ops);
+    const last = k ? events[k - 1] : null;
+    const spans = last ? last.ops.map(([, , j, ins]) => ({start: j, end: j + ins.length, t: Date.now() / 1000})) : [];
+    body = withHighlights(text, spans, Date.now() / 1000);
+    step = last ? `Change ${k} of ${events.length}, ${clock(last.t)}` : 'Before the first change';
+  } else {
+    body = withHighlights(p.text, fresh.get(p.id) || [], Date.now() / 1000);
+  }
+  const flags = replaying ? replay.events.map((e, i) => e.large ? i : -1).filter(i => i >= 0) : [];
+  pane.innerHTML = `
+    <div class="tools">
+      <h2 style="margin:0;font-size:20px">${esc(p.student)}: ${esc(p.title || 'Untitled')}</h2>
+      <button id="live" aria-pressed="${!replaying}">Live</button>
+      <button id="replay" aria-pressed="${replaying}">Replay</button>
+      ${replaying ? `<button id="play">${playTimer ? 'Pause' : 'Play'}</button>
+        <input id="slider" type="range" min="0" max="${replay.events.length}" value="${replay.step}" aria-label="Replay position">
+        <span class="muted">${step}</span>` : `<span class="muted">${p.words} words · last change ${clock(p.updated)}</span>`}
+    </div>
+    <div class="page">${body}</div>
+    ${flags.length ? `<div id="flags"><p class="muted">A lot of text arrived at once (pasted or dropped in) at:</p>${flags.map(i =>
+      `<button data-step="${i + 1}">${clock(replay.events[i].t)}: ${replay.events[i].ops.reduce((n, op) => n + op[3].length, 0)} characters</button>`).join('<br>')}</div>` : ''}`;
+}
+
+async function startReplay() {
+  const res = await fetch(`history/${encodeURIComponent(selected)}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  replay = {id: selected, events: data.events, step: data.events.length};
+  renderPaper();
+}
+
+function stopPlaying() { clearInterval(playTimer); playTimer = null; }
+
+document.addEventListener('click', e => {
+  const student = e.target.closest('.student');
+  if (student) { selected = student.dataset.id; replay = null; stopPlaying(); renderList(); renderPaper(); return; }
+  if (e.target.id === 'live') { replay = null; stopPlaying(); renderPaper(); }
+  if (e.target.id === 'replay') startReplay();
+  if (e.target.id === 'play' && replay) {
+    if (playTimer) stopPlaying();
+    else {
+      if (replay.step >= replay.events.length) replay.step = 0;
+      playTimer = setInterval(() => {
+        replay.step++;
+        if (replay.step >= replay.events.length) stopPlaying();
+        renderPaper();
+      }, 250);
+    }
+    renderPaper();
+  }
+  if (e.target.dataset.step && replay) { stopPlaying(); replay.step = +e.target.dataset.step; renderPaper(); }
+});
+document.addEventListener('input', e => {
+  if (e.target.id === 'slider' && replay) { stopPlaying(); replay.step = +e.target.value; renderPaper(); }
+});
+
+async function load() {
+  const res = await fetch('state');
+  const state = await res.json();
+  document.getElementById('course').textContent = state.course;
+  document.getElementById('code').textContent = state.code;
+  document.title = `${state.course}: Omascholar live`;
+  for (const p of state.papers) papers.set(p.id, p);
+  renderList();
+  const events = new EventSource('events');
+  const status = document.getElementById('connection');
+  events.onopen = () => { status.textContent = 'Live'; };
+  events.onerror = () => { status.textContent = 'Reconnecting…'; };
+  events.onmessage = m => {
+    const {paper, ops} = JSON.parse(m.data);
+    const old = papers.get(paper.id) || {text: ''};
+    const now = Date.now() / 1000;
+    const spans = (fresh.get(paper.id) || []).filter(s => now - s.t < FRESH_MS)
+      .map(s => ({start: mapPos(s.start, ops), end: mapPos(s.end, ops), t: s.t}));
+    for (const [, , j, ins] of ops) if (ins.length) spans.push({start: j, end: j + ins.length, t: now});
+    fresh.set(paper.id, spans);
+    papers.set(paper.id, {...paper, text: applyOps(old.text, ops)});
+    renderList();
+    if (paper.id === selected && !replay) renderPaper();
+  };
+  // Highlights fade and "writing now" ends with time, not only with news.
+  setInterval(() => { renderList(); if (!replay) renderPaper(); }, 5000);
+}
+load();
+}
+</script>
+</body>
+</html>

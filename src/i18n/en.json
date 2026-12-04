@@ -105,5 +105,18 @@
   "Course": "Course",
   "Date": "Date",
   "Title": "Title",
-  "To save a PDF, choose Print to file.": "To save a PDF, choose Print to file."
+  "To save a PDF, choose Print to file.": "To save a PDF, choose Print to file.",
+  "Share with teacher": "Share with teacher",
+  "Your teacher sees this paper as you write it, and can replay how you wrote it. You can stop sharing at any time.": "Your teacher sees this paper as you write it, and can replay how you wrote it. You can stop sharing at any time.",
+  "While you share, your teacher sees this paper as you write it, and can replay how you wrote it. Ask your teacher for the class code.": "While you share, your teacher sees this paper as you write it, and can replay how you wrote it. Ask your teacher for the class code.",
+  "Class server": "Class server",
+  "Class code": "Class code",
+  "Stop sharing": "Stop sharing",
+  "Joining…": "Joining…",
+  "Start sharing": "Start sharing",
+  "Sharing with %1: not reaching the class server, still trying": "Sharing with %1: not reaching the class server, still trying",
+  "Your teacher sees this paper live (%1)": "Your teacher sees this paper live (%1)",
+  "Fill in the class server, class code and your name.": "Fill in the class server, class code and your name.",
+  "That class code wasn't found.": "That class code wasn't found.",
+  "Couldn't reach the class server.": "Couldn't reach the class server."
 }

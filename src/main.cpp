@@ -12,6 +12,7 @@
 
 #include "backend.h"
 #include "citations.h"
+#include "liveshare.h"
 #include "mlapaper.h"
 #include "cli.h"
 #include "portalfilepicker.h"
@@ -48,6 +49,7 @@ int main(int argc, char *argv[]) {
     SystemTheme systemTheme(&app);
     Citations citations(&app);
     MlaPaper mla(&app);
+    LiveShare liveShare(&app);
     backend.setDarkMode(systemTheme.darkMode());
     QObject::connect(&systemTheme, &SystemTheme::darkModeChanged, &backend,
                      &Backend::setDarkMode);
@@ -96,6 +98,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);
     engine.rootContext()->setContextProperty(QStringLiteral("citations"), &citations);
     engine.rootContext()->setContextProperty(QStringLiteral("mla"), &mla);
+    engine.rootContext()->setContextProperty(QStringLiteral("liveShare"), &liveShare);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) {
