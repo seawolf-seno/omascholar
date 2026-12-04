@@ -79,6 +79,16 @@ Item {
                 context.lineTo(13, 13.5);
                 context.moveTo(5, 9.5);
                 context.lineTo(11, 9.5);
+            } else if (control.iconName === "cite") {
+                // Omascholar: an opening quotation mark, for Cite.
+                context.moveTo(6.5, 10);
+                context.arc(4.5, 10, 2, 0, 2 * Math.PI);
+                context.moveTo(2.5, 10);
+                context.quadraticCurveTo(2.5, 5, 6, 3.5);
+                context.moveTo(13.5, 10);
+                context.arc(11.5, 10, 2, 0, 2 * Math.PI);
+                context.moveTo(9.5, 10);
+                context.quadraticCurveTo(9.5, 5, 13, 3.5);
             } else {
                 context.moveTo(2.5, 13);
                 context.lineTo(2.5, 3.5);

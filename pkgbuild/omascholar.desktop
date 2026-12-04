@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Omascholar
+GenericName=School Writer
+Comment=Write papers in Markdown and cite sources in MLA style
+Exec=omascholar %f
+Icon=omascholar
+Terminal=false
+Categories=Office;WordProcessor;TextEditor;Education;
+MimeType=text/markdown;text/x-markdown;text/plain;
+Keywords=markdown;write;essay;paper;cite;citation;MLA;works cited;school;
+StartupWMClass=omascholar

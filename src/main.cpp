@@ -11,6 +11,7 @@
 #include <QFile>
 
 #include "backend.h"
+#include "citations.h"
 #include "cli.h"
 #include "portalfilepicker.h"
 #include "systemtheme.h"
@@ -22,9 +23,10 @@ int main(int argc, char *argv[]) {
         return *exitCode;
 
     QApplication app(argc, argv);
-    app.setApplicationName(QStringLiteral("omawrite"));
-    app.setDesktopFileName(QStringLiteral("omawrite"));
-    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("omawrite")));
+    // Omascholar keeps its own settings, drafts and window apart from Omawrite's.
+    app.setApplicationName(QStringLiteral("omascholar"));
+    app.setDesktopFileName(QStringLiteral("omascholar"));
+    app.setWindowIcon(QIcon::fromTheme(QStringLiteral("omascholar")));
 
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/IBMPlexMono-Regular.ttf"));
     QFontDatabase::addApplicationFont(QStringLiteral(":/fonts/IBMPlexMono-Italic.ttf"));
@@ -43,6 +45,7 @@ int main(int argc, char *argv[]) {
     Backend backend(&app);
     PortalFilePicker filePicker(&app);
     SystemTheme systemTheme(&app);
+    Citations citations(&app);
     backend.setDarkMode(systemTheme.darkMode());
     QObject::connect(&systemTheme, &SystemTheme::darkModeChanged, &backend,
                      &Backend::setDarkMode);
@@ -89,6 +92,7 @@ int main(int argc, char *argv[]) {
     engine.rootContext()->setContextProperty(QStringLiteral("translator"), &translator);
     engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
     engine.rootContext()->setContextProperty(QStringLiteral("filePicker"), &filePicker);
+    engine.rootContext()->setContextProperty(QStringLiteral("citations"), &citations);
 
     engine.load(QUrl(QStringLiteral("qrc:/Main.qml")));
     if (engine.rootObjects().isEmpty()) {

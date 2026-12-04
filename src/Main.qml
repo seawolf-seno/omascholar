@@ -12,7 +12,7 @@ ApplicationWindow {
     minimumWidth: 720
     minimumHeight: 520
     visible: true
-    title: (backend.modified ? "* " : "") + backend.fileName + " - " + qsTr("Write")
+    title: (backend.modified ? "* " : "") + backend.fileName + " - Omascholar"
 
     readonly property bool darkMode: backend.darkMode
     readonly property color pageColor: backend.themeBackground
@@ -227,6 +227,13 @@ ApplicationWindow {
         onActivated: editor.insertLink()
     }
 
+    // Omascholar: cite a source in MLA style.
+    Shortcut {
+        sequence: "Ctrl+Shift+K"
+        context: Qt.WindowShortcut
+        onActivated: citeDialog.open()
+    }
+
     Shortcut {
         sequences: ["Ctrl+?", "Ctrl+/", "F1"]
         onActivated: shortcutsDialog.open()
@@ -432,6 +439,42 @@ ApplicationWindow {
         activeButtonLabelColor: backend.themeAccentForeground
         containerWidth: win.width
         containerHeight: win.height
+    }
+
+    // Omascholar: the in-text citation goes at the caret and the entry into
+    // Works Cited. The later edit is made first, so the earlier position
+    // still holds; each is one undo step.
+    CiteDialog {
+        id: citeDialog
+        darkMode: win.darkMode
+        pageColor: win.pageColor
+        textScale: win.textScale
+        textColor: win.textColor
+        mutedColor: win.mutedColor
+        activeButtonColor: backend.themeAccent
+        activeButtonLabelColor: backend.themeAccentForeground
+        containerWidth: win.width
+        containerHeight: win.height
+        onCiteRequested: function(source, page) { win.insertCitation(source, page); }
+        onClosed: editor.forceActiveFocus()
+    }
+
+    function insertCitation(source, page) {
+        var text = editor.rawText();
+        var caret = editor.selectionEnd;
+        var before = caret > 0 ? text.charAt(caret - 1) : "";
+        var citation = citations.inTextCitation(source, page);
+        if (before !== "" && !/[\s(\[]/.test(before))
+            citation = " " + citation;
+        var entry = citations.worksCitedInsertion(text, source);
+        var entryFirst = entry.position !== undefined && entry.position >= caret;
+        if (entryFirst)
+            editor.replaceText(entry.position, entry.position, entry.text);
+        editor.replaceText(caret, caret, citation);
+        if (entry.position !== undefined && !entryFirst)
+            editor.replaceText(entry.position + citation.length, entry.position + citation.length, entry.text);
+        editor.cursorPosition = caret + citation.length;
+        citations.saveSource(source);
     }
 
     // Right-to-left languages mirror the window; the Translator sets the
@@ -1145,6 +1188,19 @@ ApplicationWindow {
                 tooltipColor: win.panelColor
                 tooltipTextColor: win.textColor
                 onClicked: fontPicker.opened ? fontPicker.close() : fontPicker.open()
+            }
+
+            // Omascholar: cite a source in MLA style.
+            FooterIconButton {
+                objectName: "citeButton"
+                iconName: "cite"
+                size: win.scaledSize(16)
+                iconColor: win.mutedColor
+                opacity: 0.55
+                tooltip: qsTr("Cite a source")
+                tooltipColor: win.panelColor
+                tooltipTextColor: win.textColor
+                onClicked: citeDialog.open()
             }
 
             Label {

@@ -4,9 +4,9 @@
 
 QString Cli::usage() {
     return QStringLiteral(
-        "Usage: omawrite [FILE]\n"
+        "Usage: omascholar [FILE]\n"
         "\n"
-        "Opens FILE, a Markdown file, or an empty document without one. Omawrite\n"
+        "Opens FILE, a Markdown file, or an empty document without one. Omascholar\n"
         "is a graphical app and keeps running until its window is closed.\n"
         "\n"
         "Options:\n"

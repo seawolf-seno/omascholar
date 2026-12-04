@@ -1,0 +1,31 @@
+# Omascholar: Omawrite for school, with MLA citations. Built from this checkout.
+pkgname=omascholar
+pkgver=0.1.0
+pkgrel=1
+pkgdesc='Markdown writing for school papers, with MLA citations (a fork of Omawrite)'
+arch=('x86_64' 'aarch64')
+url='https://github.com/seawolf-seno/omascholar'
+license=('MIT' 'OFL-1.1')
+depends=('hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'xdg-desktop-portal')
+makedepends=('cmake' 'gcc' 'make')
+source=()
+sha256sums=()
+
+build() {
+  cd "$startdir/.."
+  ./bin/build
+}
+
+check() {
+  cd "$startdir/.."
+  QT_QPA_PLATFORM=offscreen ctest --test-dir build --output-on-failure --no-tests=error
+}
+
+package() {
+  cd "$startdir/.."
+  install -Dm755 build/omascholar "$pkgdir/usr/bin/omascholar"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+  install -Dm644 fonts/OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL.txt"
+  install -Dm644 "$startdir/omascholar.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/omascholar.svg"
+  install -Dm644 "$startdir/omascholar.desktop" "$pkgdir/usr/share/applications/omascholar.desktop"
+}

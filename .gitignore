@@ -1,1 +1,6 @@
 /build/
+
+# Omascholar package builds
+/pkgbuild/pkg/
+/pkgbuild/src/
+/pkgbuild/*.pkg.tar.zst
