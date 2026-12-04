@@ -1,12 +1,13 @@
 # Omascholar: Omawrite for school, with MLA citations. Built from this checkout.
 pkgname=omascholar
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc='Markdown writing for school papers, with MLA citations (a fork of Omawrite)'
 arch=('x86_64' 'aarch64')
 url='https://github.com/seawolf-seno/omascholar'
 license=('MIT' 'OFL-1.1')
-depends=('hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'xdg-desktop-portal')
+# ttf-liberation: Liberation Serif prints MLA papers with Times New Roman's measurements.
+depends=('hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'ttf-liberation' 'xdg-desktop-portal')
 makedepends=('cmake' 'gcc' 'make')
 source=()
 sha256sums=()

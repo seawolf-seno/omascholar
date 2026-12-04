@@ -43,3 +43,9 @@ target_link_libraries(citations_tests PRIVATE omawrite_core Qt6::Test)
 add_test(NAME citations_tests COMMAND citations_tests)
 set_tests_properties(citations_tests PROPERTIES
   ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=")
+
+add_executable(mlapaper_tests tests/mlapaper_tests.cpp)
+target_link_libraries(mlapaper_tests PRIVATE omawrite_core Qt6::Test)
+add_test(NAME mlapaper_tests COMMAND mlapaper_tests)
+set_tests_properties(mlapaper_tests PROPERTIES
+  ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QPA_PLATFORMTHEME=")

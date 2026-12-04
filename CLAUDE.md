@@ -14,7 +14,8 @@ Fizzy: PacOS board, card #54. Fork of `omacom/omawrite` (remote `upstream`); sib
   `bin/test` runs both. A PR to upstream only for a general fix that isn't about school.
 - Every string handed to `qsTr()` goes in `src/i18n/en.json` (a test checks). Other languages
   fall back to English.
-- MLA 9 rules live in `src/citations.cpp`; each rule has a test with a made-up source.
+- MLA 9 rules live in `src/citations.cpp`, the MLA page layout in `src/mlapaper.cpp`; each
+  rule has a test with a made-up source or paper.
 - Student sources are kept in `~/.local/share/omascholar/sources.json`, on the student's laptop
   only. The app name is `omascholar`, so settings and drafts never mix with Omawrite's.
 - Fictional names only in tests, fixtures, screenshots and docs.
@@ -30,5 +31,10 @@ Fizzy: PacOS board, card #54. Fork of `omacom/omawrite` (remote `upstream`); sib
   paper. All tests pass (upstream's and 14 of ours, including one that drives the real
   window); `pkgbuild/PKGBUILD` builds the package and runs the tests. Tested only on fictional sources on seno's laptop; not yet packaged into pacos
   or tried by a teacher or student.
-- Not built yet: MLA paper export (heading, double spacing, page header), filling a source
-  in from an ISBN or DOI, the teacher live view.
+- 2026-12-03: Print in MLA format (Ctrl+Shift+P or the footer printer button): Letter,
+  1-inch margins, Times New Roman/Liberation Serif 12, double-spaced, "Lastname N" running
+  head, four-line heading, centred title, half-inch indents, block quotes set in, Works Cited
+  on a new page with hanging indents. Layout in `src/mlapaper.*`, tested in
+  `tests/mlapaper_tests.cpp` (a 300 dpi PDF); a three-page fictional paper checked by eye.
+  Printing to a real printer not tried yet.
+- Not built yet: filling a source in from an ISBN or DOI, the teacher live view.

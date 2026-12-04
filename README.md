@@ -15,8 +15,17 @@ section if there isn't one. Your sources are kept in
 `~/.local/share/omascholar/sources.json`, on your own laptop, so the next paper can cite
 them in one click.
 
-Coming: printing in MLA paper format, filling a source in from an ISBN or DOI, and a
-teacher's live view (see `docs/teacher-live-view.md`; not built, and waiting on school
+## Print in MLA format
+
+`Ctrl+Shift+P`, or the printer button in the footer, prints the paper the MLA way: US
+Letter, one-inch margins, Times New Roman 12 point (Liberation Serif, which has the same
+measurements), double-spaced, your last name and the page number at the top right of every
+page, the four-line heading (name, teacher, course, date) and a centred title on the first
+page, paragraphs indented half an inch, block quotations set in, and Works Cited on a new
+page with hanging indents. The paper's first `# ` heading is its title. Omascholar
+remembers your name, teacher and course; to save a PDF for Canvas, choose Print to file.
+
+Coming: filling a source in from an ISBN or DOI, and a teacher's live view (see `docs/teacher-live-view.md`; not built, and waiting on school
 approval).
 
 Build and test as below; the app is `build/omascholar`, and `pkgbuild/PKGBUILD` packages it

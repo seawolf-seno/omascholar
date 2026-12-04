@@ -79,6 +79,23 @@ Item {
                 context.lineTo(13, 13.5);
                 context.moveTo(5, 9.5);
                 context.lineTo(11, 9.5);
+            } else if (control.iconName === "print") {
+                // Omascholar: a printer, for Print in MLA format.
+                context.moveTo(4.5, 6);
+                context.lineTo(4.5, 2.5);
+                context.lineTo(11.5, 2.5);
+                context.lineTo(11.5, 6);
+                context.moveTo(4.5, 11.5);
+                context.lineTo(2.5, 11.5);
+                context.lineTo(2.5, 6);
+                context.lineTo(13.5, 6);
+                context.lineTo(13.5, 11.5);
+                context.lineTo(11.5, 11.5);
+                context.moveTo(4.5, 9.5);
+                context.lineTo(11.5, 9.5);
+                context.lineTo(11.5, 13.5);
+                context.lineTo(4.5, 13.5);
+                context.closePath();
             } else if (control.iconName === "cite") {
                 // Omascholar: an opening quotation mark, for Cite.
                 context.moveTo(6.5, 10);

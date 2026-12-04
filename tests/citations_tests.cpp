@@ -10,6 +10,7 @@
 
 #include "backend.h"
 #include "citations.h"
+#include "mlapaper.h"
 
 namespace {
 
@@ -188,6 +189,7 @@ private slots:
                 if (type != QtDebugMsg && type != QtInfoMsg
                     && (message.contains(QStringLiteral("CiteDialog"))
                         || message.contains(QStringLiteral("ReferenceError"))
+                        || message.contains(QStringLiteral("MlaPrintDialog"))
                         || message.contains(QStringLiteral("citation"), Qt::CaseInsensitive)))
                     warnings << message;
             });
@@ -195,7 +197,9 @@ private slots:
         QTemporaryDir dir;
         Backend backend;
         Citations citations(nullptr, dir.filePath("sources.json"));
+        MlaPaper mla;
         QQmlEngine engine;
+        engine.rootContext()->setContextProperty(QStringLiteral("mla"), &mla);
         engine.rootContext()->setContextProperty(QStringLiteral("backend"), &backend);
         engine.rootContext()->setContextProperty(QStringLiteral("citations"), &citations);
         QQmlComponent component(&engine, QUrl::fromLocalFile(QFINDTESTDATA("../src/Main.qml")));
@@ -224,6 +228,17 @@ private slots:
                  "Kelp is food (Okafor 45).\n\n## Works Cited\n\n" + Citations::entry(book) + "\n");
         QCOMPARE(editor->property("cursorPosition").toInt(), 24);
         QCOMPARE(citations.savedSources().size(), 1);
+
+        // Print in MLA format starts from the paper's own title and today.
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        editor->setProperty("text", QStringLiteral("# Kelp Matters\n\nKelp is food."));
+        QTest::keyClick(window, Qt::Key_P, Qt::ControlModifier | Qt::ShiftModifier);
+        QObject *print = window->findChild<QObject *>(QStringLiteral("mlaPrintDialog"));
+        QVERIFY(print);
+        QTRY_VERIFY(print->property("opened").toBool());
+        const QVariantMap heading = print->property("heading").toMap();
+        QCOMPARE(heading.value("title").toString(), QStringLiteral("Kelp Matters"));
+        QCOMPARE(heading.value("date").toString(), MlaPaper::headingDate(QDate::currentDate()));
 
         qInstallMessageHandler(previous);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));

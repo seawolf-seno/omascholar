@@ -34,6 +34,7 @@ Dialog {
         { key: "Ctrl+Shift+X", desc: qsTr("Strikethrough") },
         { key: "Ctrl+K", desc: qsTr("Link") },
         { key: "Ctrl+Shift+K", desc: qsTr("Cite a source") },
+        { key: "Ctrl+Shift+P", desc: qsTr("Print in MLA format") },
         { key: "Ctrl+Shift+C", desc: qsTr("Copy as HTML") },
         { key: "Ctrl+= / Ctrl++", desc: qsTr("Increase Text Size") },
         { key: "Ctrl+-", desc: qsTr("Decrease Text Size") },

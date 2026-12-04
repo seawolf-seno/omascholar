@@ -227,6 +227,13 @@ ApplicationWindow {
         onActivated: editor.insertLink()
     }
 
+    // Omascholar: print in MLA format.
+    Shortcut {
+        sequence: "Ctrl+Shift+P"
+        context: Qt.WindowShortcut
+        onActivated: win.openMlaPrint()
+    }
+
     // Omascholar: cite a source in MLA style.
     Shortcut {
         sequence: "Ctrl+Shift+K"
@@ -457,6 +464,25 @@ ApplicationWindow {
         containerHeight: win.height
         onCiteRequested: function(source, page) { win.insertCitation(source, page); }
         onClosed: editor.forceActiveFocus()
+    }
+
+    MlaPrintDialog {
+        id: mlaPrintDialog
+        darkMode: win.darkMode
+        pageColor: win.pageColor
+        textScale: win.textScale
+        mutedColor: win.mutedColor
+        activeButtonColor: backend.themeAccent
+        activeButtonLabelColor: backend.themeAccentForeground
+        containerWidth: win.width
+        containerHeight: win.height
+        onPrintRequested: function(heading) { mla.print(editor.rawText(), heading); }
+        onClosed: editor.forceActiveFocus()
+    }
+
+    function openMlaPrint() {
+        mlaPrintDialog.heading = mla.headingFor(editor.rawText());
+        mlaPrintDialog.open();
     }
 
     function insertCitation(source, page) {
@@ -1201,6 +1227,19 @@ ApplicationWindow {
                 tooltipColor: win.panelColor
                 tooltipTextColor: win.textColor
                 onClicked: citeDialog.open()
+            }
+
+            // Omascholar: print in MLA format.
+            FooterIconButton {
+                objectName: "mlaPrintButton"
+                iconName: "print"
+                size: win.scaledSize(16)
+                iconColor: win.mutedColor
+                opacity: 0.55
+                tooltip: qsTr("Print in MLA format")
+                tooltipColor: win.panelColor
+                tooltipTextColor: win.textColor
+                onClicked: win.openMlaPrint()
             }
 
             Label {
