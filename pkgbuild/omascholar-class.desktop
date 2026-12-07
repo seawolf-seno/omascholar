@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Omascholar Class
+GenericName=Class Live View
+Comment=Watch your students' papers as they write, and leave notes
+Exec=omascholar-class
+Icon=omascholar
+Terminal=false
+Categories=Education;Office;
+Keywords=teacher;class;live;notes;students;papers;omascholar;

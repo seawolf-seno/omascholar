@@ -19,9 +19,9 @@ Fizzy: PacOS board, card #54. Fork of `omacom/omawrite` (remote `upstream`); sib
 - Student sources are kept in `~/.local/share/omascholar/sources.json`, on the student's laptop
   only. The app name is `omascholar`, so settings and drafts never mix with Omawrite's.
 - Fictional names only in tests, fixtures, screenshots and docs.
-- **Teacher live view** (`src/liveshare.*`, `src/ShareDialog.qml`, `live/`): writing leaves
-  the laptop only while the student has Share with teacher on, and the footer always says
-  so. Fictional papers only until families have been told (`docs/teacher-live-view.md`).
+- **Teacher live view** (`src/liveshare.*`, `src/ShareDialog.qml`, `src/NotesMargin.qml`,
+  `live/`): writing leaves the laptop, and teacher notes come back, only while the student
+  has Share with teacher on, and the footer always says so. Fictional papers only until families have been told (`docs/teacher-live-view.md`).
   The server stays standard-library Python and logs counts, never names or text.
 - Build: `cmake` comes from mise (`mise use -g cmake`); `bin/test` builds and runs everything.
 
@@ -44,4 +44,22 @@ Fizzy: PacOS board, card #54. Fork of `omacom/omawrite` (remote `upstream`); sib
   writing, replays change by change, and notes when 100+ characters arrive at once. Tested
   end to end (real server, sending while it's down and after) and run as a fictional demo
   on seno's laptop; not yet across two laptops, not with HTTPS, families not yet told.
-- Not built yet: filling a source in from an ISBN or DOI; the live view on a school server.
+- 2026-12-04: released as `omascholar-v0.3.0` on GitHub (the fork keeps Omawrite's own
+  `v*` tags, so ours are `omascholar-v*`).
+- 2026-12-07: teacher notes, asked for by the teacher seno is testing with. In the live
+  view the teacher selects words and adds a note; within about two seconds it shows
+  beside the student's paper in Omascholar, the words highlighted, and stays on them as
+  the student writes. Notes only while sharing; the teacher can delete them. Positions
+  now count in UTF-16 at the server's edges, which also fixes the live view garbling a
+  paper after an emoji. All tests pass (server 14, app tests including the real
+  window); checked by driving the teacher page in headless Chromium against a real
+  server, with a fictional paper. Not yet tried across two laptops or by the teacher.
+- 2026-12-07: teacher setup is buttons only, asked for by seno: **Omascholar Class** in
+  the app launcher (`live/omascholar-class`) asks for the password once to open the
+  firewall, starts the server and opens a home page (`live/home.html`, this laptop only)
+  with the teacher's classes, **Make class**, the address students type, and **Stop**;
+  the class page has **Show to class** for the projector. Tested with stand-ins for the
+  password prompt and browser (21 server tests) and the pages driven in headless
+  Chromium; the real launcher and password prompt not yet tried on a teacher's laptop.
+- Not built yet: filling a source in from an ISBN or DOI; the live view on a school server;
+  the student answering or marking a note done.

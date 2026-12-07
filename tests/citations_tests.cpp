@@ -1,8 +1,11 @@
 // Omascholar's MLA citations. Every name and source here is made up.
 
+#include <QJsonArray>
+#include <QJsonObject>
 #include <QQmlComponent>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
 #include <QQuickWindow>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -14,6 +17,20 @@
 #include "mlapaper.h"
 
 namespace {
+
+// Items a Repeater makes have a visual parent but no QObject one, so
+// findChildren can't see them.
+QList<QQuickItem *> itemsNamed(QQuickWindow *window, const QString &name) {
+    QList<QQuickItem *> found;
+    QList<QQuickItem *> todo{window->contentItem()};
+    while (!todo.isEmpty()) {
+        QQuickItem *item = todo.takeFirst();
+        if (item->objectName() == name)
+            found << item;
+        todo << item->childItems();
+    }
+    return found;
+}
 
 QVariantMap source(std::initializer_list<std::pair<QString, QVariant>> fields) {
     QVariantMap map;
@@ -192,6 +209,7 @@ private slots:
                         || message.contains(QStringLiteral("ReferenceError"))
                         || message.contains(QStringLiteral("MlaPrintDialog"))
                         || message.contains(QStringLiteral("ShareDialog"))
+                        || message.contains(QStringLiteral("NotesMargin"))
                         || message.contains(QStringLiteral("liveShare"))
                         || message.contains(QStringLiteral("citation"), Qt::CaseInsensitive)))
                     warnings << message;
@@ -249,6 +267,38 @@ private slots:
         const QVariantMap heading = print->property("heading").toMap();
         QCOMPARE(heading.value("title").toString(), QStringLiteral("Kelp Matters"));
         QCOMPARE(heading.value("date").toString(), MlaPaper::headingDate(QDate::currentDate()));
+
+        // The teacher's notes: highlighted words, and a card in the margin
+        // level with them, clear of the paper.
+        QMetaObject::invokeMethod(print, "close");
+        QTRY_VERIFY(!print->property("visible").toBool());
+        const QString paper = QStringLiteral("# Kelp Matters\n\nKelp forests feed sea otters and urchins.");
+        editor->setProperty("text", paper);
+        const int at = paper.indexOf(QStringLiteral("sea otters"));
+        liveShare.receiveNotes(QJsonObject{
+            {"text", LiveShare::textId(backend.documentText())},
+            {"notes", QJsonArray{QJsonObject{{"id", "n1"}, {"start", at}, {"end", at + 10}, {"quote", "sea otters"},
+                                             {"note", "Which otters? Name the species."}, {"t", 1700000000}}}}});
+        QTRY_COMPARE(itemsNamed(window, "teacherNote").size(), 1);
+        auto *card = itemsNamed(window, "teacherNote").first();
+        auto *text = card->findChild<QObject *>(QStringLiteral("teacherNoteText"));
+        QCOMPARE(text->property("text").toString(), QStringLiteral("Which otters? Name the species."));
+        auto *editorItem = qobject_cast<QQuickItem *>(editor);
+        QTRY_VERIFY(card->x() >= editorItem->x() + editorItem->width());
+        QVERIFY(card->x() + card->width() <= window->width());
+        const QList<QQuickItem *> boxes = itemsNamed(window, "noteHighlight");
+        QVERIFY(!boxes.isEmpty());
+        QRectF words;
+        QMetaObject::invokeMethod(editor, "positionToRectangle", Q_RETURN_ARG(QRectF, words), Q_ARG(int, at));
+        QCOMPARE(boxes.first()->y(), editorItem->y() + words.y());
+        QCOMPARE(card->y(), editorItem->y() + words.y());
+
+        // Clicking the note selects its words.
+        QTest::mouseClick(window, Qt::LeftButton, {}, card->mapToScene(QPointF(card->width() / 2, card->height() / 2)).toPoint());
+        QTRY_COMPARE(editor->property("selectedText").toString(), QStringLiteral("sea otters"));
+
+        liveShare.stop();
+        QTRY_VERIFY(itemsNamed(window, "teacherNote").isEmpty());
 
         qInstallMessageHandler(previous);
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join(QLatin1Char('\n'))));

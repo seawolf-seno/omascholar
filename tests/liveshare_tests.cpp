@@ -1,6 +1,7 @@
 // Omascholar's Share with teacher, against the real omascholar-live server.
 // Every name here is made up.
 
+#include <QCryptographicHash>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -110,7 +111,100 @@ private slots:
         QCOMPARE(teacherText("Luis Reyes"), QStringLiteral("Otters eat urchins."));
     }
 
+    // Teacher notes
+
+    void notesFollowTheirWords() {
+        // "Kelp feeds otters." with a note on "feeds" (5..10): the server's map_pos rules.
+        const QString old = QStringLiteral("Kelp feeds otters.");
+        auto moved = [&](const QString &now) {
+            const QJsonArray ops = LiveShare::textChange(old, now);
+            const int start = LiveShare::mapPosition(5, ops);
+            return now.mid(start, qMax(start, LiveShare::mapPosition(10, ops, true)) - start);
+        };
+        QCOMPARE(moved("Giant kelp feeds otters."), QStringLiteral("feeds"));
+        QCOMPARE(moved("Kelp feeds sea otters."), QStringLiteral("feeds"));
+        QCOMPARE(moved("Kelp  feeds otters."), QStringLiteral("feeds"));
+        QCOMPARE(moved("Kelp feeds, otters."), QStringLiteral("feeds"));
+        QCOMPARE(moved("Kelp fed otters."), QStringLiteral("fed"));
+        QCOMPARE(moved("Kelp otters."), QString());
+        QCOMPARE(LiveShare::textChange(old, old), QJsonArray());
+        // Repeated letters at the seam still give one sensible change.
+        QCOMPARE(LiveShare::textChange("aaa", "aaaa"), (QJsonArray{QJsonArray{3, 3, 3, "a"}}));
+
+        const QJsonArray notes{QJsonObject{{"id", "n2"}, {"start", 11}, {"end", 17}, {"quote", "otters"}, {"note", "Which?"}, {"t", 0}},
+                               QJsonObject{{"id", "n1"}, {"start", 5}, {"end", 10}, {"quote", "feeds"}, {"note", "Verb?"}, {"t", 0}}};
+        const QVariantList placed = LiveShare::placeNotes(notes, old, "Kelp otters.");
+        QCOMPARE(placed.size(), 2);
+        QCOMPARE(placed[0].toMap().value("id").toString(), QStringLiteral("n1"));  // sorted
+        QVERIFY(placed[0].toMap().value("changed").toBool());
+        QCOMPARE(placed[1].toMap().value("start").toInt(), 5);
+        QVERIFY(!placed[1].toMap().value("changed").toBool());
+        QCOMPARE(LiveShare::textId("Kelp feeds otters."),
+                 QString::fromLatin1(QCryptographicHash::hash("Kelp feeds otters.", QCryptographicHash::Sha1).toHex().left(16)));
+    }
+
+    void notesInATextThisWindowDidNotSendAreFoundByTheirWords() {
+        LiveShare share;
+        share.update("Otters eat urchins. Otters float.", "o.md", "file:///papers/o.md");
+        share.receiveNotes(QJsonObject{{"text", "0000000000000000"},
+                                       {"notes", QJsonArray{QJsonObject{{"id", "a"}, {"start", 22}, {"end", 28},
+                                                                        {"quote", "Otters"}, {"note", "Again?"}, {"t", 0}}}}});
+        QCOMPARE(share.notes().size(), 1);
+        QCOMPARE(share.notes()[0].toMap().value("start").toInt(), 20);  // the nearer "Otters"
+        // Another paper: its notes aren't these.
+        share.update("Kelp.", "k.md", "file:///papers/k.md");
+        QVERIFY(share.notes().isEmpty());
+    }
+
+    void theTeachersNoteReachesTheStudentAndStaysOnItsWords() {
+        LiveShare share;
+        QSignalSpy changed(&share, &LiveShare::notesChanged);
+        QString text = QStringLiteral("Kelp feeds otters 🦦 and urchins.");
+        share.update(text, "notes.md", "file:///papers/notes.md");
+        share.start(server(), m_code, "Ana Lima");
+        QTRY_COMPARE(teacherText("Ana Lima"), text);
+
+        const QString id = teacherPaper("Ana Lima").value("id").toString();
+        const int start = text.indexOf("urchins");
+        QCOMPARE(post("notes/" + id, QJsonObject{{"start", start}, {"end", start + 7}, {"quote", "urchins"},
+                                                 {"note", "Sea urchins? Say which."}}), 201);
+        QTRY_COMPARE_WITH_TIMEOUT(share.notes().size(), 1, LiveShare::notesMs + 3000);
+        QVariantMap note = share.notes()[0].toMap();
+        QCOMPARE(note.value("note").toString(), QStringLiteral("Sea urchins? Say which."));
+        QCOMPARE(text.mid(note.value("start").toInt(), 7), QStringLiteral("urchins"));
+
+        // The student writes before the noted words: at once, before the
+        // server hears of it, and again once it has.
+        text.prepend(QStringLiteral("Giant "));
+        share.update(text, "notes.md", "file:///papers/notes.md");
+        note = share.notes()[0].toMap();
+        QCOMPARE(text.mid(note.value("start").toInt(), note.value("end").toInt() - note.value("start").toInt()),
+                 QStringLiteral("urchins"));
+        QTRY_COMPARE(teacherText("Ana Lima"), text);
+        QTest::qWait(LiveShare::notesMs + 500);
+        note = share.notes()[0].toMap();
+        QCOMPARE(text.mid(note.value("start").toInt(), note.value("end").toInt() - note.value("start").toInt()),
+                 QStringLiteral("urchins"));
+
+        // Stopping sharing takes the notes away.
+        share.stop();
+        QVERIFY(share.notes().isEmpty());
+        QVERIFY(changed.count() >= 2);
+    }
+
 private:
+    int post(const QString &path, const QJsonObject &body) {
+        QNetworkAccessManager network;
+        QNetworkRequest request(QUrl(QStringLiteral("http://%1/teacher/%2/%3").arg(server(), m_key, path)));
+        request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
+        QNetworkReply *reply = network.post(request, QJsonDocument(body).toJson());
+        QSignalSpy done(reply, &QNetworkReply::finished);
+        done.wait(5000);
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        reply->deleteLater();
+        return status;
+    }
+
     QString server() const { return QStringLiteral("127.0.0.1:%1").arg(m_port); }
 
     void startServer() {

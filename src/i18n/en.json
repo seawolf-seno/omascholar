@@ -118,5 +118,7 @@
   "Your teacher sees this paper live (%1)": "Your teacher sees this paper live (%1)",
   "Fill in the class server, class code and your name.": "Fill in the class server, class code and your name.",
   "That class code wasn't found.": "That class code wasn't found.",
-  "Couldn't reach the class server.": "Couldn't reach the class server."
+  "Couldn't reach the class server.": "Couldn't reach the class server.",
+  "Your teacher": "Your teacher",
+  "You've since rewritten these words.": "You've since rewritten these words."
 }

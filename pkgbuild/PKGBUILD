@@ -1,6 +1,6 @@
 # Omascholar: Omawrite for school, with MLA citations. Built from this checkout.
 pkgname=omascholar
-pkgver=0.3.0
+pkgver=0.4.0
 pkgrel=1
 pkgdesc='Markdown writing for school papers, with MLA citations (a fork of Omawrite)'
 arch=('x86_64' 'aarch64')
@@ -8,7 +8,8 @@ url='https://github.com/seawolf-seno/omascholar'
 license=('MIT' 'OFL-1.1')
 # ttf-liberation: Liberation Serif prints MLA papers with Times New Roman's measurements.
 depends=('hicolor-icon-theme' 'qt6-base' 'qt6-declarative' 'ttf-liberation' 'xdg-desktop-portal')
-optdepends=('python: omascholar-live, the server for the teacher live view')
+optdepends=('python: Omascholar Class (omascholar-live), the teacher live view'
+            'libnotify: Omascholar Class tells the teacher when something goes wrong')
 makedepends=('cmake' 'gcc' 'make' 'python')
 source=()
 sha256sums=()
@@ -27,9 +28,12 @@ package() {
   cd "$startdir/.."
   install -Dm755 build/omascholar "$pkgdir/usr/bin/omascholar"
   install -Dm755 live/omascholar-live "$pkgdir/usr/bin/omascholar-live"
+  install -Dm755 live/omascholar-class "$pkgdir/usr/bin/omascholar-class"
   install -Dm644 live/teacher.html "$pkgdir/usr/share/omascholar/teacher.html"
+  install -Dm644 live/home.html "$pkgdir/usr/share/omascholar/home.html"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 fonts/OFL.txt "$pkgdir/usr/share/licenses/$pkgname/OFL.txt"
   install -Dm644 "$startdir/omascholar.svg" "$pkgdir/usr/share/icons/hicolor/scalable/apps/omascholar.svg"
   install -Dm644 "$startdir/omascholar.desktop" "$pkgdir/usr/share/applications/omascholar.desktop"
+  install -Dm644 "$startdir/omascholar-class.desktop" "$pkgdir/usr/share/applications/omascholar-class.desktop"
 }

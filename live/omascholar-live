@@ -5,10 +5,17 @@ Students turn on "Share with teacher" in Omascholar with a class code; each
 change to their paper comes here a moment after they type it. The teacher
 opens the class's teacher link in a browser: every shared paper, live, with
 what was just written highlighted, a replay of how it was written, and a note
-whenever a lot of text arrived at once (pasted or dropped in).
+whenever a lot of text arrived at once (pasted or dropped in). The teacher
+can highlight words and leave a note; it shows beside the student's paper in
+Omascholar a moment later, and stays on those words as the student writes.
 
     omascholar-live new-class "English 10"   # prints the class code and teacher link
     omascholar-live serve                     # serves every class
+
+Teachers needn't type either: Omascholar Class (`omascholar-class`, in the app
+launcher) starts the server and opens its home page, http://127.0.0.1:8765/,
+where they make classes with a button. The home page answers only on the
+teacher's own laptop.
 
 Python standard library only. History stays in --data (one JSON line per
 change); nothing leaves this computer. Logs carry counts, never names or text.
@@ -16,9 +23,13 @@ change); nothing leaves this computer. Logs carry counts, never names or text.
 
 import argparse
 import difflib
+import hashlib
 import json
 import queue
 import secrets
+import shutil
+import socket
+import subprocess
 import sys
 import threading
 import time
@@ -30,12 +41,50 @@ from urllib.parse import unquote
 # at most a few seconds apart.
 LARGE_INSERT = 100
 MAX_PAPER = 1_000_000
+MAX_NOTE = 2000
 CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 HERE = Path(__file__).resolve().parent
 # Beside the script in the repo; in /usr/share/omascholar once installed.
-TEACHER_PAGE = next((p for p in (HERE / "teacher.html",
-                                 Path("/usr/share/omascholar/teacher.html")) if p.exists()),
-                    HERE / "teacher.html")
+def page(name):
+    return next((p for p in (HERE / name, Path("/usr/share/omascholar") / name) if p.exists()),
+                HERE / name)
+
+
+TEACHER_PAGE = page("teacher.html")
+HOME_PAGE = page("home.html")
+# Left by omascholar-class once the teacher has let students through the firewall.
+FIREWALL_MARK = "firewall-open"
+MAX_COURSE = 80
+
+
+def lan_address():
+    """This laptop's address on the network students are on, or None when offline.
+    Connecting a UDP socket sends nothing; it only picks the outgoing interface."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("192.0.2.1", 9))
+            address = probe.getsockname()[0]
+    except OSError:
+        return None
+    return None if address.startswith("127.") or address == "0.0.0.0" else address
+
+
+def firewall_state(data):
+    """"open" once omascholar-class has opened the port, "closed" while ufw is on
+    and it hasn't, "none" without ufw."""
+    if (Path(data) / FIREWALL_MARK).exists():
+        return "open"
+    if shutil.which("systemctl") and subprocess.run(
+            ["systemctl", "is-active", "--quiet", "ufw"], check=False).returncode == 0:
+        return "closed"
+    return "none"
+
+
+def is_local(client, host, port):
+    """The teacher's own browser: from this laptop, and addressed to it by name, so
+    no other site can reach the home page through a DNS trick."""
+    return client in ("127.0.0.1", "::1", "::ffff:127.0.0.1") and (host or "") in (
+        f"127.0.0.1:{port}", f"localhost:{port}", "127.0.0.1", "localhost")
 
 
 def new_code():
@@ -47,6 +96,48 @@ def apply_ops(text, ops):
     for start, end, _, inserted in sorted(ops, key=lambda op: op[0], reverse=True):
         text = text[:start] + inserted + text[end:]
     return text
+
+
+# Python counts characters; the teacher's browser and Omascholar (Qt) count
+# UTF-16 units, where an emoji is two. Positions are converted at the edges.
+def to_u16(text, pos):
+    if text.isascii():
+        return pos
+    return pos + sum(1 for c in text[:pos] if ord(c) > 0xFFFF)
+
+
+def from_u16(text, pos):
+    if text.isascii():
+        return pos
+    units = 0
+    for i, c in enumerate(text):
+        if units >= pos:
+            return i
+        units += 2 if ord(c) > 0xFFFF else 1
+    return len(text)
+
+
+def ops_u16(old, new, ops):
+    return [[to_u16(old, a), to_u16(old, b), to_u16(new, j), ins] for a, b, j, ins in ops]
+
+
+def map_pos(pos, ops, end=False):
+    """Where a position in the old text is after ops. Writing just before a note's
+    first word goes before the note, and just after its last word goes after it;
+    a rewrite of the noted words stays inside it."""
+    shift = 0
+    for start, stop, new_start, inserted in sorted(ops, key=lambda op: op[0]):
+        if start == stop == pos:
+            if end:
+                break
+            shift += len(inserted)
+        elif stop <= pos:
+            shift += len(inserted) - (stop - start)
+        elif start < pos:
+            return new_start + (len(inserted) if end else 0)
+        else:
+            break
+    return pos + shift
 
 
 def diff_ops(old, new):
@@ -64,14 +155,41 @@ class Paper:
         self.text = ""
         self.updated = 0.0
         self.events = []
+        self.notes = []   # {id, start, end, quote, note, t}: start and end in self.text
 
     def summary(self, with_text=True):
         out = {"id": self.id, "student": self.student, "title": self.title,
                "words": len(self.text.split()), "updated": self.updated,
-               "large": sum(1 for e in self.events if e.get("large"))}
+               "large": sum(1 for e in self.events if e.get("large")),
+               "notes": self.notes_u16()}
         if with_text:
             out["text"] = self.text
         return out
+
+    def notes_u16(self):
+        return [{**n, "start": to_u16(self.text, n["start"]), "end": to_u16(self.text, n["end"])}
+                for n in sorted(self.notes, key=lambda n: n["start"])]
+
+    def events_u16(self):
+        if all(e["ops"] == [] or all(op[3].isascii() for op in e["ops"]) for e in self.events) \
+                and self.text.isascii():
+            return self.events
+        out, text = [], ""
+        for e in self.events:
+            new = apply_ops(text, e["ops"])
+            out.append({**e, "ops": ops_u16(text, new, e["ops"])})
+            text = new
+        return out
+
+    def move_notes(self, ops):
+        for note in self.notes:
+            note["start"] = map_pos(note["start"], ops)
+            note["end"] = max(note["start"], map_pos(note["end"], ops, end=True))
+
+    def text_id(self):
+        """Names the text the notes' positions count in, so Omascholar can tell
+        which of the versions it sent the server has."""
+        return hashlib.sha1(self.text.encode("utf-8")).hexdigest()[:16]
 
 
 class Room:
@@ -99,6 +217,22 @@ class Room:
                 paper.text = apply_ops(paper.text, record["ops"])
                 paper.updated = record["t"]
                 paper.events.append({k: record[k] for k in ("t", "ops", "large")})
+        for path in self.dir.glob("*.notes.json"):
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            paper = self.papers.get(saved["paper"])
+            if paper is not None:
+                paper.notes = saved["notes"]
+
+    def _save_notes(self, paper):
+        self.dir.mkdir(parents=True, exist_ok=True)
+        path = self.dir / f"{paper.id}.notes.json"
+        part = path.with_suffix(".part")
+        part.write_text(json.dumps({"paper": paper.id, "notes": paper.notes}), encoding="utf-8")
+        part.replace(path)
+
+    def _tell(self, message):
+        for listener in list(self.listeners):
+            listener.put(message)
 
     def share(self, paper_id, student, title, text):
         with self.lock:
@@ -109,7 +243,8 @@ class Room:
             paper.student, paper.title = student, title
             if text == paper.text and not renamed:
                 return
-            ops = diff_ops(paper.text, text)
+            old = paper.text
+            ops = diff_ops(old, text)
             # The first share brings the paper as it stands; that isn't a paste.
             large = bool(paper.events) and any(len(op[3]) >= LARGE_INSERT for op in ops)
             event = {"t": time.time(), "ops": ops, "large": large}
@@ -120,9 +255,45 @@ class Room:
                 with open(self.dir / f"{paper_id}.jsonl", "a", encoding="utf-8") as log:
                     log.write(json.dumps({"paper": paper_id, "student": student,
                                           "title": title, **event}) + "\n")
-            message = {"paper": paper.summary(with_text=False), "ops": ops, "large": large}
-            for listener in list(self.listeners):
-                listener.put(message)
+                if paper.notes:
+                    paper.move_notes(ops)
+                    self._save_notes(paper)
+            self._tell({"paper": paper.summary(with_text=False), "ops": ops_u16(old, text, ops),
+                        "large": large})
+
+    def add_note(self, paper_id, start, end, quote, text):
+        """A teacher's note on paper[start:end]; None when those aren't the words
+        the teacher picked (the paper moved on while they were writing it)."""
+        with self.lock:
+            paper = self.papers.get(paper_id)
+            if paper is None:
+                return None
+            start, end = from_u16(paper.text, start), from_u16(paper.text, end)
+            if not 0 <= start < end <= len(paper.text) or paper.text[start:end] != quote:
+                return None
+            note = {"id": secrets.token_hex(6), "start": start, "end": end,
+                    "quote": quote, "note": text, "t": time.time()}
+            paper.notes.append(note)
+            self._save_notes(paper)
+            self._tell({"notes": paper.id, "list": paper.notes_u16()})
+            return next(n for n in paper.notes_u16() if n["id"] == note["id"])
+
+    def delete_note(self, paper_id, note_id):
+        with self.lock:
+            paper = self.papers.get(paper_id)
+            if paper is None or not any(n["id"] == note_id for n in paper.notes):
+                return False
+            paper.notes = [n for n in paper.notes if n["id"] != note_id]
+            self._save_notes(paper)
+            self._tell({"notes": paper.id, "list": paper.notes_u16()})
+            return True
+
+    def notes_for_student(self, paper_id):
+        with self.lock:
+            paper = self.papers.get(paper_id)
+            if paper is None:
+                return {"text": None, "notes": []}
+            return {"text": paper.text_id(), "notes": paper.notes_u16()}
 
     def state(self):
         with self.lock:
@@ -133,7 +304,7 @@ class Room:
         with self.lock:
             paper = self.papers.get(paper_id)
             return None if paper is None else {"paper": paper.summary(with_text=False),
-                                               "events": paper.events}
+                                               "events": paper.events_u16()}
 
 
 class Classes:
@@ -182,11 +353,45 @@ def handler_for(classes):
         def parts(self):
             return [unquote(p) for p in self.path.split("?")[0].strip("/").split("/")]
 
+        def send_page(self, path):
+            page = path.read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Length", str(len(page)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(page)
+
+        def local(self):
+            return is_local(self.client_address[0], self.headers.get("Host"), self.server.server_port)
+
+        def asked_by_page(self):
+            # A header only our own pages send: another site's form can't set it.
+            return self.local() and self.headers.get("X-Omascholar") == "1"
+
+        def join(self):
+            address = lan_address()
+            return f"{address}:{self.server.server_port}" if address else None
+
+        def home(self):
+            return {"join": self.join(), "firewall": firewall_state(classes.data),
+                    "classes": [{"course": r.course, "code": r.code, "link": f"/teacher/{r.key}/",
+                                 "papers": len(r.papers)} for r in classes.rooms.values()]}
+
         def do_GET(self):
             parts = self.parts()
+            if parts == [""]:
+                return self.send_page(HOME_PAGE) if self.local() else self.send_json(404)
+            if parts == ["api", "home"]:
+                return self.send_json(200, self.home()) if self.local() else self.send_json(404)
             if len(parts) == 2 and parts[0] == "class":
                 room = classes.by_code(parts[1])
                 return self.send_json(200, {"course": room.course}) if room else self.send_json(404)
+            if len(parts) == 3 and parts[0] == "notes":
+                room = classes.by_code(parts[1])
+                if room is None:
+                    return self.send_json(404)
+                return self.send_json(200, room.notes_for_student(parts[2]))
             if len(parts) < 2 or parts[0] != "teacher":
                 return self.send_json(404)
             room = classes.by_key(parts[1])
@@ -194,14 +399,9 @@ def handler_for(classes):
                 return self.send_json(404)
             rest = parts[2:]
             if rest in ([], [""]):
-                page = TEACHER_PAGE.read_bytes()
-                self.send_response(200)
-                self.send_header("Content-Type", "text/html; charset=utf-8")
-                self.send_header("Content-Length", str(len(page)))
-                self.end_headers()
-                return self.wfile.write(page)
+                return self.send_page(TEACHER_PAGE)
             if rest == ["state"]:
-                return self.send_json(200, room.state())
+                return self.send_json(200, {**room.state(), "join": self.join(), "home": self.local()})
             if len(rest) == 2 and rest[0] == "history":
                 history = room.history(rest[1])
                 return self.send_json(200, history) if history else self.send_json(404)
@@ -229,8 +429,56 @@ def handler_for(classes):
             finally:
                 room.listeners.discard(listener)
 
+        def teacher_room(self, parts):
+            return classes.by_key(parts[1]) if len(parts) >= 2 and parts[0] == "teacher" else None
+
+        def read_json(self, limit):
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > limit:
+                return None
+            try:
+                body = json.loads(self.rfile.read(length))
+            except ValueError:
+                return None
+            return body if isinstance(body, dict) else None
+
+        def do_DELETE(self):
+            parts = self.parts()
+            room = self.teacher_room(parts)
+            if room is None or len(parts) != 5 or parts[2] != "notes":
+                return self.send_json(404)
+            return self.send_json(204 if room.delete_note(parts[3], parts[4]) else 404)
+
         def do_POST(self):
             parts = self.parts()
+            if parts[:1] == ["api"]:
+                if not self.asked_by_page():
+                    return self.send_json(404)
+                if parts == ["api", "classes"]:
+                    body = self.read_json(10_000) or {}
+                    course = " ".join(str(body.get("course", "")).split())
+                    if not course or len(course) > MAX_COURSE:
+                        return self.send_json(400)
+                    room = classes.add(course)
+                    return self.send_json(201, {"course": room.course, "code": room.code,
+                                                "link": f"/teacher/{room.key}/"})
+                if parts == ["api", "stop"]:
+                    self.send_json(204)
+                    threading.Thread(target=self.server.shutdown, daemon=True).start()
+                    return None
+                return self.send_json(404)
+            room = self.teacher_room(parts)
+            if room is not None and len(parts) == 4 and parts[2] == "notes":
+                body = self.read_json(MAX_PAPER * 4)
+                try:
+                    start, end = int(body["start"]), int(body["end"])
+                    quote, text = str(body["quote"]), str(body["note"]).strip()
+                except (TypeError, KeyError, ValueError):
+                    return self.send_json(400)
+                if not text or len(text) > MAX_NOTE:
+                    return self.send_json(400)
+                note = room.add_note(parts[3], start, end, quote, text)
+                return self.send_json(201, note) if note else self.send_json(409)
             if len(parts) != 2 or parts[0] != "share":
                 return self.send_json(404)
             room = classes.by_code(parts[1])
@@ -280,6 +528,8 @@ def main(argv=None):
         server.serve_forever()
     except KeyboardInterrupt:
         pass
+    server.server_close()
+    print("Omascholar live stopped", flush=True)
     return 0
 
 

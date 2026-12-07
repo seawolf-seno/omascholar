@@ -7,8 +7,9 @@
 <style>
 /* A teacher's desk: the class on the left, one paper open on the right, set
    like the printed page. New writing glows and fades; replay walks through
-   how the paper was written. */
-:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#16181b);--panel:light-dark(#ffffff,#1e2124);--ink:light-dark(#1d1f22,#e8e6e1);--muted:light-dark(#6b6f75,#9a9ea4);--line:light-dark(#e2dfd8,#2e3236);--accent:#0f6e6a;--fresh:light-dark(#c9efe7,#1f4d47);--flag:#b4471f}
+   how the paper was written. Select words to leave a note; notes sit in the
+   margin beside their words, and the student sees them in Omascholar. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#16181b);--panel:light-dark(#ffffff,#1e2124);--ink:light-dark(#1d1f22,#e8e6e1);--muted:light-dark(#6b6f75,#9a9ea4);--line:light-dark(#e2dfd8,#2e3236);--accent:#0f6e6a;--fresh:light-dark(#c9efe7,#1f4d47);--flag:#b4471f;--note:light-dark(#b8860b,#e0b84a);--noted:light-dark(#fbefc4,#4a3f1c)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
 header{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;padding:18px 24px;border-bottom:1px solid var(--line)}
@@ -29,28 +30,68 @@ main{display:grid;grid-template-columns:minmax(240px,320px) minmax(0,1fr);min-he
 .tools button{font:inherit;padding:8px 14px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer;min-height:40px}
 .tools button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
 input[type=range]{flex:1;min-width:160px;accent-color:var(--accent)}
-.page{background:var(--panel);border:1px solid var(--line);padding:clamp(20px,4vw,56px);max-width:76ch;font:17px/2 "Liberation Serif","Times New Roman",serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.desk{position:relative;display:grid;grid-template-columns:minmax(0,76ch) minmax(220px,300px);gap:20px;align-items:start}
+@media(max-width:1100px){.desk{grid-template-columns:minmax(0,1fr)}}
+.page{background:var(--panel);border:1px solid var(--line);padding:clamp(20px,4vw,56px);font:17px/2 "Liberation Serif","Times New Roman",serif;white-space:pre-wrap;overflow-wrap:anywhere}
+.noted{background:var(--noted);box-shadow:inset 0 -2px var(--note);border-radius:2px;cursor:pointer}
+.noted.focus{background:color-mix(in srgb,var(--note) 45%,transparent)}
+.notes{position:relative;min-height:1px}
+.note{background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--note);border-radius:6px;padding:10px 12px;font-size:14px;margin-bottom:8px}
+.beside .note{position:absolute;left:0;right:0;margin:0}
+.note.focus{box-shadow:0 0 0 2px var(--note)}
+.note q{display:block;color:var(--muted);font-style:italic;margin-bottom:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.note p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.note .meta{display:flex;justify-content:space-between;align-items:center;margin-top:6px;color:var(--muted);font-size:12px}
+.note button,.composer button{font:inherit;font-size:13px;border-radius:6px;border:1px solid var(--line);background:var(--panel);color:inherit;cursor:pointer;padding:4px 10px;min-height:32px}
+.composer textarea{width:100%;min-height:90px;font:inherit;padding:8px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;resize:vertical}
+.composer .row{display:flex;gap:8px;justify-content:flex-end;margin-top:8px}
+.composer button.save{background:var(--accent);border-color:var(--accent);color:#fff}
+.composer .error{color:var(--flag);font-size:13px;margin:6px 0 0}
+#addNote{position:absolute;z-index:5;font:inherit;font-size:14px;padding:6px 12px;border-radius:6px;border:0;background:var(--note);color:#1d1f22;cursor:pointer;box-shadow:0 2px 8px rgb(0 0 0/.2)}
 .fresh{background:var(--fresh);border-radius:3px;transition:background 1s}
 #flags{margin-top:16px;max-width:76ch}
+.hint{margin:0 0 10px;font-size:14px}
 #flags button{font:inherit;color:var(--flag);background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;text-decoration:underline}
 .empty{padding:40px 12px;color:var(--muted)}
+.joinbar{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;margin-left:auto}
+.joinbar b{font:700 16px ui-monospace,monospace;letter-spacing:.06em}
+header a,header button{font:inherit;font-size:14px;color:inherit;border:1px solid var(--line);background:var(--panel);border-radius:6px;padding:6px 12px;cursor:pointer;text-decoration:none;min-height:36px;display:inline-flex;align-items:center}
+#projector{position:fixed;inset:0;z-index:20;background:var(--bg);display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3vh;text-align:center;padding:4vw;cursor:pointer}
+#projector[hidden]{display:none}
+#projector p{margin:0;font-size:clamp(20px,3vw,40px)}
+#projector b{display:block;font:700 clamp(40px,9vw,140px) ui-monospace,monospace;letter-spacing:.08em;color:var(--accent);overflow-wrap:anywhere}
+#projector #bigAddress{font-size:clamp(28px,6vw,110px);letter-spacing:.02em}
 </style>
 </head>
 <body>
 <header>
+  <a id="homeLink" href="/" hidden>All classes</a>
   <h1 id="course">Omascholar live</h1>
   <span class="muted">Class code <span class="code" id="code"></span></span>
   <span class="muted" id="connection">Connecting…</span>
+  <span class="joinbar" id="joinbar" hidden>
+    <span class="muted">Students join with server <b id="joinAddress"></b> and code <b id="joinCode"></b></span>
+    <button id="showJoin">Show to class</button>
+  </span>
 </header>
+<div id="projector" hidden role="dialog" aria-label="How to join">
+  <p>In Omascholar, press the eye button, then type</p>
+  <p>Class server<b id="bigAddress"></b></p>
+  <p>Class code<b id="bigCode"></b></p>
+  <p class="muted">Click anywhere to close</p>
+</div>
 <main>
   <nav id="list" aria-label="Students"><p class="empty">No papers yet. Students join with the class code under Share with teacher in Omascholar.</p></nav>
   <section id="paper" aria-live="polite"><p class="empty">Pick a student to watch their paper.</p></section>
 </main>
+<button id="addNote" hidden>Add note</button>
 <script>
 {
 const papers = new Map();   // id -> summary with text
 const fresh = new Map();    // id -> [{start, end, t}] recently written ranges
 let selected = null, replay = null, playTimer = null;
+let draft = null;           // {paper, start, end, text, error}: a note being written
+let pointerDown = false, renderWaiting = false;
 const FRESH_MS = 60000, WRITING_MS = 15000;
 
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -61,27 +102,76 @@ function applyOps(text, ops) {
   for (const [a, b, , ins] of [...ops].sort((x, y) => y[0] - x[0])) text = text.slice(0, a) + ins + text.slice(b);
   return text;
 }
-function mapPos(pos, ops) {
+// The server's map_pos: writing right before a note's first word goes before
+// it, right after its last word after it, and a rewrite inside stays inside.
+function mapPos(pos, ops, end = false) {
   let shift = 0;
   for (const [a, b, j, ins] of [...ops].sort((x, y) => x[0] - y[0])) {
-    if (b <= pos) shift += ins.length - (b - a);
-    else if (a < pos) return j + ins.length;
+    if (a === b && a === pos) { if (end) break; shift += ins.length; }
+    else if (b <= pos) shift += ins.length - (b - a);
+    else if (a < pos) return j + (end ? ins.length : 0);
     else break;
   }
   return pos + shift;
 }
 
-function withHighlights(text, spans, now) {
-  const live = spans.filter(s => now - s.t < FRESH_MS && s.end > s.start).sort((a, b) => a.start - b.start);
-  let html = '', at = 0;
-  for (const s of live) {
-    const start = Math.max(s.start, at), end = Math.min(s.end, text.length);
-    if (end <= start) continue;
-    const fade = (1 - (now - s.t) / FRESH_MS).toFixed(2);
-    html += esc(text.slice(at, start)) + `<mark class="fresh" style="opacity:1;background:color-mix(in srgb, var(--fresh) ${Math.round(fade * 100)}%, transparent)">${esc(text.slice(start, end))}</mark>`;
-    at = end;
+// The page's text with new writing glowing and noted words marked. An empty
+// anchor at each note's start is where its card lines up.
+function withHighlights(text, spans, now, notes = []) {
+  const live = spans.filter(s => now - s.t < FRESH_MS && s.end > s.start);
+  const cuts = new Set([0, text.length]);
+  for (const s of [...live, ...notes]) {
+    cuts.add(Math.min(Math.max(s.start, 0), text.length));
+    cuts.add(Math.min(Math.max(s.end, 0), text.length));
   }
-  return html + esc(text.slice(at));
+  const points = [...cuts].sort((a, b) => a - b);
+  let html = '';
+  for (let i = 0; i < points.length; i++) {
+    const at = points[i];
+    for (const n of notes) if (Math.min(n.start, text.length) === at) html += `<span class="anchor" data-anchor="${esc(n.id)}"></span>`;
+    if (i === points.length - 1) break;
+    const end = points[i + 1], piece = esc(text.slice(at, end));
+    const fade = Math.max(0, ...live.filter(s => s.start <= at && s.end >= end).map(s => 1 - (now - s.t) / FRESH_MS));
+    const ids = notes.filter(n => n.start <= at && n.end >= end && n.end > n.start).map(n => n.id);
+    if (!fade && !ids.length) { html += piece; continue; }
+    const style = fade ? ` style="background:color-mix(in srgb, var(--fresh) ${Math.round(fade * 100)}%, transparent)"` : '';
+    html += `<mark class="${fade ? 'fresh' : ''}${ids.length ? ' noted' : ''}" data-notes="${esc(ids.join(' '))}"${style}>${piece}</mark>`;
+  }
+  return html;
+}
+
+function noteCard(n, text) {
+  const gone = n.end <= n.start;
+  return `<div class="note" data-note="${esc(n.id)}">
+    <q>${esc(n.quote)}</q><p>${esc(n.note)}</p>
+    <div class="meta"><span>${gone ? 'The student changed these words · ' : ''}${clock(n.t)}</span>
+    <button data-delete="${esc(n.id)}" aria-label="Delete this note">Delete</button></div></div>`;
+}
+
+function composerCard() {
+  return `<div class="note composer" data-note="draft">
+    <q>${esc(draft.quote)}</q>
+    <textarea id="draftText" aria-label="Your note" placeholder="Your note to the student">${esc(draft.text)}</textarea>
+    ${draft.error ? `<p class="error">${esc(draft.error)}</p>` : ''}
+    <div class="row"><button id="cancelNote">Cancel</button><button class="save" id="saveNote">Save note</button></div></div>`;
+}
+
+// Cards beside the page sit level with their words, pushed down so none overlap.
+function placeNotes() {
+  const desk = document.querySelector('.desk'), column = document.getElementById('notes');
+  if (!desk || !column) return;
+  const beside = getComputedStyle(desk).gridTemplateColumns.split(' ').length > 1;
+  column.classList.toggle('beside', beside);
+  if (!beside) { column.style.height = ''; return; }
+  let bottom = 0;
+  for (const card of column.querySelectorAll('.note')) {
+    const anchor = desk.querySelector(`[data-anchor="${CSS.escape(card.dataset.note)}"]`);
+    const want = anchor ? anchor.getBoundingClientRect().top - column.getBoundingClientRect().top - 8 : bottom;
+    const top = Math.max(want, bottom);
+    card.style.top = `${top}px`;
+    bottom = top + card.offsetHeight + 8;
+  }
+  column.style.height = `${bottom}px`;
 }
 
 function renderList() {
@@ -92,14 +182,26 @@ function renderList() {
     <button class="student" data-id="${esc(p.id)}" aria-current="${p.id === selected}">
       <b>${now - p.updated < WRITING_MS / 1000 ? '<span class="dot" title="Writing now"></span>' : ''}${esc(p.student)}</b>
       <span class="muted">${esc(p.title || 'Untitled')} · ${p.words} words · ${clock(p.updated)}</span>
+      ${p.notes && p.notes.length ? ` · ${p.notes.length} note${p.notes.length > 1 ? 's' : ''}` : ''}
       ${p.large ? `<br><span class="flag">${p.large} time${p.large > 1 ? 's' : ''} a lot of text arrived at once</span>` : ''}
     </button>`).join('');
 }
 
-function renderPaper() {
+// Rendering waits while the teacher is picking words or writing a note, so
+// neither is lost; the paper catches up as soon as they're done.
+function holdRender() {
+  if (pointerDown || (draft && draft.paper === selected)) return true;
+  const sel = getSelection(), page = document.querySelector('.page');
+  return !!(page && sel.rangeCount && !sel.isCollapsed && page.contains(sel.anchorNode));
+}
+
+function renderPaper(force = false) {
   const pane = document.getElementById('paper');
   const p = papers.get(selected);
   if (!p) return;
+  if (!force && holdRender()) { renderWaiting = true; return; }
+  renderWaiting = false;
+  hideAddNote();
   const replaying = replay && replay.id === p.id;
   let body, step = '';
   if (replaying) {
@@ -111,8 +213,14 @@ function renderPaper() {
     body = withHighlights(text, spans, Date.now() / 1000);
     step = last ? `Change ${k} of ${events.length}, ${clock(last.t)}` : 'Before the first change';
   } else {
-    body = withHighlights(p.text, fresh.get(p.id) || [], Date.now() / 1000);
+    const shown = [...(p.notes || [])];
+    if (draft && draft.paper === p.id) shown.push({id: 'draft', start: draft.start, end: draft.end});
+    body = withHighlights(p.text, fresh.get(p.id) || [], Date.now() / 1000, shown);
   }
+  const notes = replaying ? '' : [
+    ...(p.notes || []).map(n => ({start: n.start, html: noteCard(n, p.text)})),
+    ...(draft && draft.paper === p.id ? [{start: draft.start, html: composerCard()}] : []),
+  ].sort((a, b) => a.start - b.start).map(c => c.html).join('');
   const flags = replaying ? replay.events.map((e, i) => e.large ? i : -1).filter(i => i >= 0) : [];
   pane.innerHTML = `
     <div class="tools">
@@ -123,9 +231,67 @@ function renderPaper() {
         <input id="slider" type="range" min="0" max="${replay.events.length}" value="${replay.step}" aria-label="Replay position">
         <span class="muted">${step}</span>` : `<span class="muted">${p.words} words · last change ${clock(p.updated)}</span>`}
     </div>
-    <div class="page">${body}</div>
+    ${replaying ? '' : '<p class="muted hint">Select words in the paper to leave a note. The student sees it beside their paper.</p>'}
+    <div class="desk"><div class="page">${body}</div>${replaying ? '' : `<div class="notes" id="notes" aria-label="Notes">${notes}</div>`}</div>
     ${flags.length ? `<div id="flags"><p class="muted">A lot of text arrived at once (pasted or dropped in) at:</p>${flags.map(i =>
       `<button data-step="${i + 1}">${clock(replay.events[i].t)}: ${replay.events[i].ops.reduce((n, op) => n + op[3].length, 0)} characters</button>`).join('<br>')}</div>` : ''}`;
+  placeNotes();
+  const box = document.getElementById('draftText');
+  if (box && document.activeElement !== box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+}
+
+// Where a point in the page falls in the paper's text.
+function textOffset(page, node, offset) {
+  const range = document.createRange();
+  range.selectNodeContents(page);
+  range.setEnd(node, offset);
+  return range.toString().length;
+}
+
+function selectedWords() {
+  const sel = getSelection(), page = document.querySelector('.page'), p = papers.get(selected);
+  if (!p || replay || !page || !sel.rangeCount || sel.isCollapsed) return null;
+  const range = sel.getRangeAt(0);
+  if (!page.contains(range.startContainer) || !page.contains(range.endContainer)) return null;
+  let start = textOffset(page, range.startContainer, range.startOffset);
+  let end = textOffset(page, range.endContainer, range.endOffset);
+  while (start < end && /\s/.test(p.text[start])) start++;
+  while (end > start && /\s/.test(p.text[end - 1])) end--;
+  return end > start ? {start, end, rect: range.getBoundingClientRect()} : null;
+}
+
+const addButton = document.getElementById('addNote');
+function hideAddNote() { addButton.hidden = true; }
+function offerAddNote() {
+  const words = draft ? null : selectedWords();
+  if (!words) { hideAddNote(); return; }
+  addButton.hidden = false;
+  addButton.style.left = `${words.rect.right + scrollX - addButton.offsetWidth}px`;
+  addButton.style.top = `${words.rect.bottom + scrollY + 6}px`;
+}
+
+async function saveDraft() {
+  const p = papers.get(draft.paper);
+  draft.text = document.getElementById('draftText').value;
+  if (!draft.text.trim()) { draft.error = 'Write a note first.'; return renderPaper(true); }
+  const res = await fetch(`notes/${encodeURIComponent(draft.paper)}`, {method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({start: draft.start, end: draft.end, quote: p.text.slice(draft.start, draft.end), note: draft.text})});
+  if (res.status === 201) {
+    const note = await res.json();
+    if (!(p.notes || []).some(n => n.id === note.id)) p.notes = [...(p.notes || []), note];
+    draft = null;
+  } else {
+    draft.error = res.status === 409 ? 'The student changed these words while you wrote. Cancel and select them again.'
+      : "Couldn't save the note. Check that the class server is running.";
+  }
+  renderList();
+  renderPaper(true);
+}
+
+function focusNote(id, on) {
+  for (const el of document.querySelectorAll(`.note[data-note="${CSS.escape(id)}"], mark[data-notes~="${CSS.escape(id)}"]`))
+    el.classList.toggle('focus', on);
 }
 
 async function startReplay() {
@@ -138,11 +304,56 @@ async function startReplay() {
 
 function stopPlaying() { clearInterval(playTimer); playTimer = null; }
 
+document.addEventListener('pointerdown', e => { if (e.target.closest('.page')) pointerDown = true; });
+document.addEventListener('pointerup', () => {
+  if (!pointerDown) return;
+  pointerDown = false;
+  setTimeout(() => { offerAddNote(); if (renderWaiting && !holdRender()) renderPaper(); }, 0);
+});
+document.addEventListener('selectionchange', () => {
+  if (pointerDown) return;
+  if (!selectedWords()) hideAddNote();
+  if (renderWaiting && !holdRender()) renderPaper();
+});
+addButton.addEventListener('pointerdown', e => e.preventDefault());  // keep the selection
+addButton.addEventListener('click', () => {
+  const words = selectedWords(), p = papers.get(selected);
+  if (!words) return hideAddNote();
+  draft = {paper: p.id, start: words.start, end: words.end, quote: p.text.slice(words.start, words.end), text: '', error: ''};
+  getSelection().removeAllRanges();
+  renderPaper(true);
+});
+document.addEventListener('mouseover', e => {
+  const el = e.target.closest('.note[data-note], mark.noted');
+  for (const f of document.querySelectorAll('.focus')) f.classList.remove('focus');
+  if (el) for (const id of (el.dataset.note || el.dataset.notes || '').split(' ').filter(Boolean)) focusNote(id, true);
+});
+document.addEventListener('keydown', e => {
+  if (e.target.id !== 'draftText') return;
+  if (e.key === 'Escape') { draft = null; renderPaper(true); }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) saveDraft();
+});
+window.addEventListener('resize', placeNotes);
+
 document.addEventListener('click', e => {
+  if (e.target.id === 'showJoin') { document.getElementById('projector').hidden = false; return; }
+  if (e.target.closest('#projector')) { document.getElementById('projector').hidden = true; return; }
   const student = e.target.closest('.student');
-  if (student) { selected = student.dataset.id; replay = null; stopPlaying(); renderList(); renderPaper(); return; }
+  if (student) {
+    if (draft && document.getElementById('draftText')?.value.trim() && !confirm('Discard the note you were writing?')) return;
+    draft = null; selected = student.dataset.id; replay = null; stopPlaying(); renderList(); renderPaper(true); return;
+  }
+  if (e.target.id === 'saveNote') return saveDraft();
+  if (e.target.id === 'cancelNote') { draft = null; return renderPaper(true); }
+  if (e.target.dataset.delete) {
+    const p = papers.get(selected), id = e.target.dataset.delete;
+    fetch(`notes/${encodeURIComponent(p.id)}/${encodeURIComponent(id)}`, {method: 'DELETE'}).then(res => {
+      if (res.ok || res.status === 404) { p.notes = (p.notes || []).filter(n => n.id !== id); renderList(); renderPaper(true); }
+    });
+    return;
+  }
   if (e.target.id === 'live') { replay = null; stopPlaying(); renderPaper(); }
-  if (e.target.id === 'replay') startReplay();
+  if (e.target.id === 'replay') { draft = null; startReplay(); }
   if (e.target.id === 'play' && replay) {
     if (playTimer) stopPlaying();
     else {
@@ -166,6 +377,12 @@ async function load() {
   const state = await res.json();
   document.getElementById('course').textContent = state.course;
   document.getElementById('code').textContent = state.code;
+  document.getElementById('homeLink').hidden = !state.home;
+  if (state.join) {
+    document.getElementById('joinbar').hidden = false;
+    for (const id of ['joinAddress', 'bigAddress']) document.getElementById(id).textContent = state.join;
+    for (const id of ['joinCode', 'bigCode']) document.getElementById(id).textContent = state.code;
+  }
   document.title = `${state.course}: Omascholar live`;
   for (const p of state.papers) papers.set(p.id, p);
   renderList();
@@ -174,11 +391,21 @@ async function load() {
   events.onopen = () => { status.textContent = 'Live'; };
   events.onerror = () => { status.textContent = 'Reconnecting…'; };
   events.onmessage = m => {
-    const {paper, ops} = JSON.parse(m.data);
+    const message = JSON.parse(m.data);
+    if (message.notes) {
+      const p = papers.get(message.notes);
+      if (p) { p.notes = message.list; renderList(); if (p.id === selected && !replay) renderPaper(); }
+      return;
+    }
+    const {paper, ops} = message;
     const old = papers.get(paper.id) || {text: ''};
     const now = Date.now() / 1000;
+    if (draft && draft.paper === paper.id) {
+      draft.start = mapPos(draft.start, ops);
+      draft.end = Math.max(draft.start, mapPos(draft.end, ops, true));
+    }
     const spans = (fresh.get(paper.id) || []).filter(s => now - s.t < FRESH_MS)
-      .map(s => ({start: mapPos(s.start, ops), end: mapPos(s.end, ops), t: s.t}));
+      .map(s => ({start: mapPos(s.start, ops), end: mapPos(s.end, ops, true), t: s.t}));
     for (const [, , j, ins] of ops) if (ins.length) spans.push({start: j, end: j + ins.length, t: now});
     fresh.set(paper.id, spans);
     papers.set(paper.id, {...paper, text: applyOps(old.text, ops)});

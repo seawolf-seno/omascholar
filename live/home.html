@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Omascholar Class</title>
+<style>
+/* Omascholar Class's front door, on the teacher's own laptop only: their
+   classes, a button to make one, and what students type to join. */
+:root{color-scheme:light dark;--bg:light-dark(#f6f5f1,#16181b);--panel:light-dark(#ffffff,#1e2124);--ink:light-dark(#1d1f22,#e8e6e1);--muted:light-dark(#6b6f75,#9a9ea4);--line:light-dark(#e2dfd8,#2e3236);--accent:#0f6e6a;--warn:#b4471f}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:880px;margin:0 auto;padding:32px 24px 64px}
+h1{font-size:28px;margin:0 0 4px}
+h2{font-size:19px;margin:32px 0 12px}
+.muted{color:var(--muted)}
+.code{font:700 1em ui-monospace,monospace;letter-spacing:.08em}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px}
+.join{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:baseline;margin-top:20px}
+.join b{font-size:22px}
+.warn{border-color:var(--warn);color:var(--warn);margin-top:16px}
+.classes{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(250px,1fr))}
+.class{display:flex;flex-direction:column;gap:6px}
+.class h3{margin:0;font-size:18px}
+.class .code{font-size:26px}
+a.button,button{display:inline-flex;align-items:center;justify-content:center;font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid var(--accent);background:var(--accent);color:#fff;text-decoration:none;cursor:pointer}
+button.quiet{background:none;color:var(--muted);border-color:var(--line);font-weight:400}
+.class a.button{margin-top:8px;align-self:flex-start}
+form{display:flex;flex-wrap:wrap;gap:10px}
+input{flex:1;min-width:220px;font:inherit;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:inherit;min-height:44px}
+.error{color:var(--warn);margin:8px 0 0}
+footer{margin-top:48px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<main>
+  <h1>Omascholar Class</h1>
+  <p class="muted">Watch your students' papers as they write them, replay how a paper was written, and leave notes beside their words.</p>
+
+  <div class="panel join" id="join" hidden>
+    <span>Students join in Omascholar: the <b>eye</b> button at the bottom, then</span>
+    <span>Class server <b class="code" id="address"></b></span>
+    <span>and your class code.</span>
+  </div>
+  <div class="panel warn" id="offline" hidden>This laptop isn't on a network, so students can't reach it. Connect to Wi-Fi, then reload this page.</div>
+  <div class="panel warn" id="firewall" hidden>Students can't reach this laptop yet: its firewall is closed. Close this page, open <b>Omascholar Class</b> again from the app launcher, and enter your password when asked.</div>
+
+  <h2>Your classes</h2>
+  <div class="classes" id="classes"><p class="muted">No classes yet. Make one below.</p></div>
+
+  <h2>New class</h2>
+  <form id="new">
+    <input id="course" maxlength="80" required placeholder="Class name, like English 10, period 3" aria-label="Class name">
+    <button type="submit">Make class</button>
+  </form>
+  <p class="error" id="error" hidden></p>
+
+  <footer>
+    <span class="muted">This page is only on your laptop. Students never see it.</span>
+    <button class="quiet" id="stop">Stop the class server</button>
+  </footer>
+</main>
+<script>
+{
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const post = (path, body) => fetch(path, {method: 'POST', headers: {'Content-Type': 'application/json', 'X-Omascholar': '1'},
+  body: JSON.stringify(body || {})});
+
+async function load() {
+  const home = await (await fetch('api/home')).json();
+  document.getElementById('join').hidden = !home.join;
+  document.getElementById('address').textContent = home.join || '';
+  document.getElementById('offline').hidden = !!home.join;
+  document.getElementById('firewall').hidden = home.firewall !== 'closed';
+  if (home.classes.length) {
+    document.getElementById('classes').innerHTML = home.classes.map(c => `
+      <div class="panel class">
+        <h3>${esc(c.course)}</h3>
+        <span class="muted">Class code</span><span class="code">${esc(c.code)}</span>
+        <span class="muted">${c.papers} paper${c.papers === 1 ? '' : 's'} shared</span>
+        <a class="button" href="${esc(c.link)}">Open class</a>
+      </div>`).join('');
+  }
+}
+
+document.getElementById('new').addEventListener('submit', async e => {
+  e.preventDefault();
+  const error = document.getElementById('error');
+  const res = await post('api/classes', {course: document.getElementById('course').value});
+  if (res.status !== 201) { error.hidden = false; error.textContent = "Couldn't make the class. Try a shorter name."; return; }
+  location.href = (await res.json()).link;
+});
+
+document.getElementById('stop').addEventListener('click', async () => {
+  if (!confirm('Stop the class server? Students stop sharing with you until you open Omascholar Class again.')) return;
+  await post('api/stop');
+  document.querySelector('main').innerHTML = '<h1>Omascholar Class</h1><p>The class server is stopped. Open <b>Omascholar Class</b> from the app launcher to start it again.</p>';
+});
+
+load();
+}
+</script>
+</body>
+</html>

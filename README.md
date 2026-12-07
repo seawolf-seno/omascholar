@@ -29,8 +29,10 @@ remembers your name, teacher and course; to save a PDF for Canvas, choose Print 
 
 The eye button in the footer shares the paper with your teacher while you write: join
 with the class server and the class code your teacher gives you. While it's on, the footer
-says so; stop whenever you like. The teacher watches in a browser through
-`live/omascholar-live`, with a replay of how the paper was written. See
+says so; stop whenever you like. The teacher opens **Omascholar Class** from the app
+launcher, makes a class with a button, and watches in the browser, with a replay of how
+the paper was written, and can highlight
+words and leave a note: it shows beside your paper, on those words, a moment later. See
 `docs/teacher-live-view.md`.
 
 Coming: filling a source in from an ISBN or DOI.

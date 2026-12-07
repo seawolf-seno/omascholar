@@ -12,3 +12,9 @@ Changes for `../pacos`, written here because we only work in this repo.
   launcher. Behind the PacTerminus gate like the others.
 - Open Markdown files with it for students: `xdg-mime default omascholar.desktop text/markdown`.
 - Keep Omawrite installed beside it; they don't share settings.
+- The package also installs **Omascholar Class** (`omascholar-class.desktop`), the
+  teacher's live view. Teacher build: keep it, and let the teacher's account run
+  `pkexec ufw allow 8765/tcp` (or open port 8765 when the laptop is set up, and leave
+  `~/.local/share/omascholar-live/firewall-open` so it doesn't ask). Student build: hide
+  it (`NoDisplay=true` in a copy under `~/.local/share/applications`, or a pacos rule):
+  a student running a class server is no use and opens a port.

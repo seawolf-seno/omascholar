@@ -34,8 +34,11 @@ ApplicationWindow {
     // a tiling compositor can resize the window below its minimum width.
     readonly property int editorWidth: Math.min(
         Math.round(writerFontMetrics.averageCharacterWidth * 65),
-        Math.max(360, width - Math.round(writerFontMetrics.averageCharacterWidth * 20)),
-        Math.max(0, width - 48))
+        Math.max(360, width - Math.round(writerFontMetrics.averageCharacterWidth * 20) - notesMargin),
+        Math.max(0, width - 48 - notesMargin))
+    // Omascholar: room to the right of the paper for the teacher's notes.
+    readonly property int notesCardWidth: Math.min(scaledSize(260), Math.max(160, Math.round(width * 0.24)))
+    readonly property int notesMargin: liveShare.notes.length > 0 ? notesCardWidth + scaledSize(24) : 0
     property bool closeConfirmed: false
     property bool searchOpen: false
     property bool searchUpdating: false
@@ -553,7 +556,8 @@ ApplicationWindow {
             anchors.bottomMargin: win.footerHeight
             clip: true
             contentWidth: width
-            contentHeight: Math.max(height, editor.y + editor.implicitHeight + 220)
+            contentHeight: Math.max(height, editor.y + editor.implicitHeight + 220,
+                                    notesMarginItem.notesBottom + 48) // Omascholar: the last note
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {
                 policy: ScrollBar.AsNeeded
@@ -766,10 +770,27 @@ ApplicationWindow {
                     scrollTo(Math.max(0, cursorTop - margin));
             }
 
+            // Omascholar: the teacher's notes, under the text and beside it.
+            NotesMargin {
+                id: notesMarginItem
+                width: editorFlick.width
+                height: editorFlick.contentHeight
+                editor: editor
+                notes: liveShare.notes
+                cardX: editor.x + editor.width + win.scaledSize(24)
+                cardWidth: win.notesCardWidth
+                textScale: win.textScale
+                fontFamily: backend.editorFont
+                pageColor: win.pageColor
+                panelColor: win.panelColor
+                textColor: win.textColor
+                mutedColor: win.mutedColor
+            }
+
             TextEdit {
                 id: editor
                 objectName: "sourceEditor"
-                x: Math.round((editorFlick.width - width) / 2)
+                x: Math.round((editorFlick.width - width - win.notesMargin) / 2) // Omascholar: notes margin
                 // The resting position counts from the window's top edge, so
                 // take back the top inset the Flickable already adds.
                 y: Math.max(0, Math.max(42, Math.round(win.height * 0.05)) - win.footerHeight)
